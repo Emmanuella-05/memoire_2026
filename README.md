@@ -1,38 +1,47 @@
-# DataTalk — interroger SQLite et MongoDB en langage naturel
+# DataTalk — interroger SQLite, PostgreSQL, MySQL et MongoDB en langage naturel
 
 ## Objectif
 
 DataTalk est une plateforme de *Business Intelligence conversationnelle* : l'utilisateur pose une question en français,
-sans connaître SQL ni MongoDB, et obtient **une réponse rédigée en langage naturel**. Les données peuvent se trouver dans
-une base SQLite, dans une base MongoDB, ou dans les deux à la fois (question « hybride »). La requête utilisée est
-toujours affichée pour que le résultat reste vérifiable.
+sans connaître SQL ni MongoDB, et obtient **une réponse rédigée en langage naturel**. On peut brancher **autant de bases
+que nécessaire**, de quatre types : SQLite, PostgreSQL, MySQL et MongoDB. Une question peut porter sur une seule base
+ou sur plusieurs à la fois (jusqu'à 4). Les requêtes utilisées sont toujours affichées pour que le résultat reste
+vérifiable, et les bases ne sont jamais modifiées.
 
 ## Méthode
 
 Un pipeline d'agents (LangGraph) traite chaque question :
 
 ```
-question ─► classifieur ─┬─► agent SQL ────────────────┐
-                         ├─► agent MongoDB ────────────┤─► rédaction de la réponse
-                         └─► planificateur hybride ─┐  │   (en français)
-                              étape 1 ─► étape 2 ───┘──┘
+question ─► routeur ─┬─ 1 base ─────────────────────────► agent de requête ─┐
+                     └─ plusieurs bases ─► planificateur ─► étape 1 ─► … ─► étape N ┴─► rédaction de la réponse
+                                                                                       (en français)
 ```
 
-- **Classifieur** : décide si la question concerne SQL, MongoDB ou les deux.
-- **Agents SQL et MongoDB** : un LLM écrit la requête à partir du schéma (types et valeurs exactes des colonnes) et des
-  règles métier retrouvées par un **RAG** (embeddings). La requête est **validée avant d'être exécutée**, puis corrigée
-  automatiquement en cas de rejet (3 tentatives) :
-  - lecture seule uniquement (aucun `INSERT`, `DELETE`, `CREATE`, `$out`, `$merge`…) ;
-  - SQL compilé par SQLite (`EXPLAIN`) : tables et colonnes inventées, syntaxe ; champs MongoDB vérifiés ;
+- **Routeur** : à partir du catalogue de toutes les bases (moteur, tables ou collections, colonnes), décide quelle(s)
+  base(s) interroger.
+- **Agent de requête** (un par étape) : un LLM écrit la requête dans le **dialecte de la base** (SQLite, PostgreSQL,
+  MySQL ou pipeline MongoDB), à partir du schéma (types et valeurs exactes des colonnes) et des règles métier retrouvées
+  par un **RAG** (embeddings). La requête est **validée avant d'être exécutée**, puis corrigée automatiquement en cas de
+  rejet (3 tentatives) :
+  - lecture seule uniquement (aucun `INSERT`, `DELETE`, `CREATE`, `$out`, `$merge`…), contrôlée par le code, puis par
+    la base elle-même (fichier SQLite en lecture seule, transaction `READ ONLY` pour PostgreSQL et MySQL) ;
+  - requête compilée par la base (`EXPLAIN`) : tables et colonnes inventées, syntaxe du dialecte ; champs MongoDB vérifiés ;
   - vérification sémantique par un LLM : la requête répond-elle à la question ?
-- **Question hybride** : le planificateur la **découpe en deux sous-questions dépendantes**. La première source retourne
-  les identifiants des entités concernées ; le code les injecte dans la requête de la seconde source (le LLM ne les recopie
-  jamais). Le lien entre les deux bases est une **correspondance** (ex. `customers.customer_id ↔ support_tickets.customer_id`),
-  **détectée automatiquement** par la ressemblance des noms et le recoupement des valeurs, et utilisée seulement si sa
-  confiance est suffisante (0,8). Elle peut être confirmée ou rejetée dans l'interface.
-- **Modèles** : Claude par défaut. En option, des **modèles open source** écrivent les requêtes (SQLCoder pour le SQL,
-  Qwen2.5-Coder pour MongoDB), hébergés sur Google Colab (étape 7) ; Claude garde alors la classification, le plan hybride, les
-  validations et la réponse finale.
+- **Question sur plusieurs bases** : le planificateur la **découpe en une chaîne de 2 à 4 sous-questions dépendantes**,
+  une par base. Chaque étape applique ses conditions et transmet les identifiants des entités retenues à l'étape
+  suivante ; le code les injecte dans la requête suivante (le LLM ne les recopie jamais) ; la dernière étape répond.
+  Deux bases sont reliées par une **correspondance** (ex. `ventes.customers.customer_id ↔
+  relation_client.support_tickets.customer_id`). Les correspondances sont **proposées automatiquement** (ressemblance
+  des noms, valeurs retrouvées dans l'autre base) mais **ne servent qu'une fois confirmées** dans l'interface : une
+  jointure fausse donnerait une réponse fausse sans message d'erreur.
+- **Modèles** : au choix dans l'interface, **Claude** (API) ou un **modèle open source local servi par Ollama**
+  (ex. Qwen2.5-14B). En option, des modèles open source spécialisés écrivent les requêtes (SQLCoder pour le SQL,
+  Qwen2.5-Coder pour MongoDB), hébergés sur Google Colab (étape 7).
+
+**Limite de la chaîne d'étapes** : chaque étape *filtre* et transmet des identifiants ; seule la dernière *agrège*.
+Une question qui combine des **mesures** venant de deux bases (ex. un chiffre d'affaires de PostgreSQL par catégorie de
+MySQL) n'est couverte que si la jointure en mémoire des deux dernières étapes suffit.
 
 ## Utilisation
 
@@ -58,7 +67,15 @@ cp .env.example .env
 Ouvrir `.env` et renseigner au minimum `CLAUDE_API_KEY`. Ne jamais commiter ce fichier.
 
 ### 4. Lancer le projet
-Deux terminaux, ouverts dans `datatalk/` :
+
+**Avec Docker (recommandé)**, depuis `datatalk/` :
+```bash
+docker compose up -d --build        # interface : http://localhost:5173 · API : http://localhost:8000/docs
+```
+Au premier démarrage, la **démo Maison Nova répartie sur 4 bases** (PostgreSQL, MySQL, SQLite, MongoDB) est chargée
+et enregistrée automatiquement, avec ses correspondances confirmées : voir `datatalk/dataset_ecommerce/README.md`.
+
+**Sans Docker**, deux terminaux ouverts dans `datatalk/` :
 ```bash
 # Terminal 1 — backend (environnement virtuel activé)
 python -m uvicorn backend.main:app --reload       # http://localhost:8000/docs
@@ -70,23 +87,30 @@ npm run dev                                       # http://localhost:5173
 ```
 Au premier lancement, un petit modèle d'embeddings (≈ 90 Mo) est téléchargé : attendre `Application startup complete`.
 
-### 5. Charger les données
-Dans l'interface, section **« Configurer les données »** :
-1. **Base SQLite** : importer un fichier `.db`.
-2. **MongoDB** : soit *Se connecter à MongoDB* (URI `mongodb://localhost:27017` et nom de la base, accès en lecture
-   seule), soit importer un export JSON `{ "collection": [ {...} ] }`.
-3. **Règles métier** (facultatif) : un fichier de règles, par exemple la définition d'un « client actif ».
-4. Cliquer sur **Réanalyser** : le système documente les bases et détecte les correspondances.
-5. Vérifier les correspondances proposées : confirmer ou rejeter celles qui sont douteuses.
+### 5. Ajouter des sources de données
+Dans l'interface, section **« Sources de données »**, bouton **Ajouter une source** :
+- **PostgreSQL** ou **MySQL** : une URL de connexion, par exemple `postgresql://lecteur:motdepasse@hôte:5432/base` ou
+  `mysql://lecteur:motdepasse@hôte:3306/base`. Utiliser de préférence un compte qui n'a que le droit `SELECT`.
+- **MongoDB** : l'URI (`mongodb://hôte:27017`) et le nom de la base ; ou un **export JSON** `{ "collection": [ {...} ] }`
+  (sans serveur).
+- **SQLite** : un fichier `.db`.
+
+Chaque source est testée, puis son schéma est documenté automatiquement. Ensuite :
+1. **Règles métier** (facultatif) : un fichier de règles, par exemple la définition d'un « client actif ».
+2. **Correspondances entre bases** : vérifier les propositions et **confirmer** celles qui sont justes (ou en ajouter à
+   la main). Seules les correspondances confirmées servent à relier deux bases.
+
+Les connexions sont enregistrées dans `data/sources.json` (local, ignoré par git, jamais renvoyé à l'interface).
 
 ### 6. Poser une question
-Saisir une question en français, par exemple :
-- SQL : *« Combien de clients par ville ? »*
-- MongoDB : *« Quels tickets concernent un retard de livraison ? »*
-- Hybride : *« Quelles villes comptent le plus de clients ayant signalé un produit endommagé ? »*
+Saisir une question en français, par exemple (démo Maison Nova) :
+- une base : *« Combien de clients par ville ? »* (PostgreSQL)
+- deux bases : *« Quelles villes comptent le plus de clients ayant signalé un produit endommagé ? »* (MongoDB → PostgreSQL)
+- trois bases : *« Combien de produits par catégorie ont été retournés pour casse par des clients parisiens ? »*
+  (PostgreSQL → SQLite → MySQL)
 
-La réponse s'affiche en langage naturel. Le bloc **Traçabilité** montre la source choisie, les sous-questions du plan
-hybride, les requêtes exécutées et le nombre de tentatives.
+La réponse s'affiche en langage naturel. Le bloc **Traçabilité** montre le modèle utilisé, les bases choisies, et pour
+chaque étape : la sous-question, la requête exécutée, le nombre d'identifiants transmis et le nombre de tentatives.
 
 ### 7. (Facultatif) Modèles open source sur Google Colab
 
@@ -157,8 +181,8 @@ LLM_API_KEY=TA_CLE_INVENTEE
 
 ## Remarques
 
-- Les bases ne sont **jamais modifiées** : toute requête d'écriture est refusée.
+- Les bases ne sont **jamais modifiées** : toute requête d'écriture est refusée (par le code, puis par la base).
 - Un extrait des résultats est envoyé à l'API Claude pour rédiger la réponse : ne pas utiliser de données confidentielles
   sans l'accord de leur propriétaire.
-- Les fichiers `data/` générés par l'application (documentation, correspondances, import JSON) et le fichier `.env`
-  sont locaux et ne doivent pas être publiés.
+- Les fichiers `data/` générés par l'application (sources et leurs mots de passe, documentation, correspondances,
+  imports) et le fichier `.env` sont locaux et ne doivent pas être publiés.

@@ -1,0 +1,17 @@
+# Règles métier de Maison Nova (une règle par ligne, à importer dans DataTalk)
+Le chiffre d'affaires (CA) global ou par client se calcule avec orders.total_amount en excluant les commandes au statut 'annulee'.
+Le chiffre d'affaires d'un produit, d'une marque ou d'une catégorie se calcule avec order_items.line_total, en excluant les commandes au statut 'annulee'.
+Une commande est considérée comme livrée si orders.status vaut 'livree' ou 'retournee'.
+Un client actif est un client qui a passé au moins une commande non annulée au cours des 12 derniers mois (par rapport au 2025-12-31).
+Un client fidèle a le niveau loyalty_tier 'or' ou 'platine'.
+Le panier moyen est le CA divisé par le nombre de commandes non annulées.
+La marge brute d'une ligne de commande vaut order_items.line_total - order_items.quantity * products.cost_price (prix de vente TTC moins coût d'achat).
+Une livraison est en retard quand shipments.delivery_status vaut 'livre_en_retard' ; shipments.delay_days donne le nombre de jours de retard.
+Le taux de retour est le nombre de commandes ayant au moins une ligne dans la table returns divisé par le nombre de commandes livrées.
+Un produit est mal noté lorsque sa note moyenne (product_reviews.rating) est strictement inférieure à 3 avec au moins 10 avis.
+Un client insatisfait est un client ayant au moins un avis de note 1 ou 2, ou un ticket support de catégorie 'retard_livraison', 'produit_endommage' ou 'produit_non_conforme'.
+Un panier abandonné est une session de browsing_sessions avec cart_abandoned = true.
+Le taux de conversion est le nombre de sessions avec converted = true divisé par le nombre total de sessions.
+La période Black Friday correspond aux dates du 22 au 30 novembre de chaque année.
+Le délai de première réponse du SAV se lit dans support_tickets.first_response_minutes (en minutes).
+Les montants sont en euros TTC ; les dates SQLite sont au format 'AAAA-MM-JJ HH:MM:SS' et les dates MongoDB au format ISO 'AAAA-MM-JJTHH:MM:SSZ'.

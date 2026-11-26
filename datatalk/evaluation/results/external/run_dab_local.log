@@ -1,0 +1,258 @@
+[03:54:03] === Début DAB : 3 modèles, 62 réponses chacun (questions × 2 modes)
+[03:54:03] qwen2.5:7b : essai 1, reprise à 0/62
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 33.48 s
+   query2   HTTP 200 · error · 18.71 s
+   query3   HTTP 200 · error · 18.4 s
+== bookreview [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 14.72 s
+   query2   HTTP 200 · error · 18.59 s
+   query3   HTTP 200 · error · 1.86 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 19.92 s
+   query2   HTTP 200 · no_data · 17.62 s
+   query3   HTTP 200 · error · 7.27 s
+   query4   HTTP 200 · error · 23.09 s
+== googlelocal [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 30.47 s
+   query2   HTTP 200 · no_data · 15.83 s
+   query3   HTTP 200 · error · 7.6 s
+   query4   HTTP 200 · error · 23.59 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 28.04 s
+   query2   HTTP 200 · error · 12.27 s
+   query3   HTTP 200 · error · 20.05 s
+   query4   HTTP 200 · error · 20.79 s
+== agnews [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 24.56 s
+   query2   HTTP 200 · error · 11.72 s
+   query3   HTTP 200 · error · 19.83 s
+   query4   HTTP 200 · error · 20.7 s
+== civic_unstructured [humain] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 33.28 s
+   query2   HTTP 200 · error · 21.65 s
+   query3   HTTP 200 · error · 17.59 s
+   query4   HTTP 200 · error · 28.77 s
+   query5   HTTP 200 · error · 24.82 s
+   query6   HTTP 200 · ok · 15.32 s
+   query7   HTTP 200 · error · 19.67 s
+   query8   HTTP 200 · error · 25.89 s
+   query9   HTTP 200 · error · 29.86 s
+   query10  HTTP 200 · error · 27.03 s
+== civic_unstructured [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 31.6 s
+   query2   HTTP 200 · error · 21.79 s
+   query3   HTTP 200 · error · 17.81 s
+   query4   HTTP 200 · error · 29.46 s
+   query5   HTTP 200 · error · 25.15 s
+   query6   HTTP 200 · ok · 14.65 s
+   query7   HTTP 200 · error · 19.6 s
+   query8   HTTP 200 · error · 25.34 s
+   query9   HTTP 200 · error · 29.85 s
+   query10  HTTP 200 · error · 26.97 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 36.15 s
+   query2   HTTP 200 · error · 2.87 s
+   query3   HTTP 200 · error · 34.75 s
+   query4   HTTP 200 · error · 1.19 s
+   query5   HTTP 200 · error · 37.17 s
+   query6   HTTP 200 · error · 26.13 s
+   query7   HTTP 200 · error · 22.76 s
+   query8   HTTP 200 · error · 1.34 s
+   query9   HTTP 200 · error · 1.22 s
+   query10  HTTP 200 · error · 14.57 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 28.54 s
+   query2   HTTP 200 · error · 2.98 s
+   query3   HTTP 200 · error · 34.39 s
+   query4   HTTP 200 · error · 1.22 s
+   query5   HTTP 200 · error · 38.25 s
+   query6   HTTP 200 · error · 27.12 s
+   query7   HTTP 200 · error · 23.1 s
+   query8   HTTP 200 · error · 1.37 s
+   query9   HTTP 200 · error · 1.27 s
+   query10  HTTP 200 · error · 14.34 s
+[04:15:45] qwen2.5:7b : terminé (62/62)
+[04:15:45] qwen2.5:14b : essai 1, reprise à 0/62
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 52.74 s
+   query2   HTTP 200 · error · 36.5 s
+   query3   HTTP 200 · error · 45.9 s
+== bookreview [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 38.38 s
+   query2   HTTP 200 · error · 42.2 s
+   query3   HTTP 200 · error · 37.71 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 51.41 s
+   query2   HTTP 200 · error · 36.57 s
+   query3   HTTP 200 · error · 61.02 s
+   query4   HTTP 200 · error · 41.26 s
+== googlelocal [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 41.02 s
+   query2   HTTP 200 · error · 35.81 s
+   query3   HTTP 200 · error · 61.0 s
+   query4   HTTP 200 · error · 53.82 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 43.05 s
+   query2   HTTP 200 · error · 41.39 s
+   query3   HTTP 200 · error · 47.18 s
+   query4   HTTP 200 · ok · 24.12 s
+== agnews [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 35.65 s
+   query2   HTTP 200 · error · 37.69 s
+   query3   HTTP 200 · error · 46.72 s
+   query4   HTTP 200 · ok · 23.47 s
+== civic_unstructured [humain] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 4.98 s
+   query2   HTTP 200 · error · 51.81 s
+   query3   HTTP 200 · error · 3.84 s
+   query4   HTTP 200 · error · 46.31 s
+   query5   HTTP 200 · error · 45.62 s
+   query6   HTTP 200 · error · 3.27 s
+   query7   HTTP 200 · error · 4.17 s
+   query8   HTTP 200 · error · 46.24 s
+   query9   HTTP 200 · error · 3.89 s
+   query10  HTTP 200 · error · 48.64 s
+== civic_unstructured [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 4.7 s
+   query2   HTTP 200 · error · 50.03 s
+   query3   HTTP 200 · error · 4.01 s
+   query4   HTTP 200 · error · 47.43 s
+   query5   HTTP 200 · error · 47.04 s
+   query6   HTTP 200 · error · 3.24 s
+   query7   HTTP 200 · error · 4.17 s
+   query8   HTTP 200 · error · 46.14 s
+   query9   HTTP 200 · error · 3.84 s
+   query10  HTTP 200 · error · 48.58 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 50.7 s
+   query2   HTTP 200 · error · 66.79 s
+   query3   HTTP 200 · error · 49.26 s
+   query4   HTTP 200 · ok · 61.14 s
+   query5   HTTP 200 · error · 75.17 s
+   query6   HTTP 200 · error · 55.12 s
+   query7   HTTP 200 · ok · 29.9 s
+   query8   HTTP 200 · ok · 28.6 s
+   query9   HTTP 200 · ok · 37.02 s
+   query10  HTTP 200 · ok · 39.38 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 37.49 s
+   query2   HTTP 200 · error · 66.46 s
+   query3   HTTP 200 · error · 49.42 s
+   query4   HTTP 200 · ok · 48.18 s
+   query5   HTTP 200 · error · 75.17 s
+   query6   HTTP 200 · error · 55.44 s
+   query7   HTTP 200 · ok · 46.4 s
+   query8   HTTP 200 · ok · 66.17 s
+   query9   HTTP 200 · ok · 169.46 s
+   query10  HTTP 200 · ok · 100.78 s
+[05:01:02] qwen2.5:14b : terminé (62/62)
+[05:01:02] ministral-3:8b : essai 1, reprise à 0/62
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 129.57 s
+   query2   HTTP 503 · ? · 56.82 s
+   query3   HTTP 200 · error · 19.08 s
+== bookreview [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 84.07 s
+   query2   HTTP 200 · error · 39.83 s
+   query3   HTTP 200 · error · 7.65 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 416.19 s
+   query2   HTTP 200 · error · 45.6 s
+   query3   HTTP 503 · ? · 25.26 s
+   query4   HTTP 200 · error · 66.84 s
+== googlelocal [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 61.05 s
+   query2   HTTP 200 · error · 52.55 s
+   query3   HTTP 200 · error · 67.87 s
+   query4   HTTP 200 · error · 63.34 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 50.27 s
+   query2   HTTP 200 · error · 31.43 s
+   query3   HTTP 200 · ok · 15.38 s
+   query4   HTTP 200 · error · 30.19 s
+== agnews [automatique] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · error · 47.1 s
+   query2   HTTP 200 · error · 29.59 s
+   query3   HTTP 200 · ok · 14.82 s
+   query4   HTTP 200 · error · 30.73 s
+== civic_unstructured [humain] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 5.86 s
+   query2   HTTP 200 · error · 6.47 s
+   query3   HTTP 200 · error · 4.64 s
+   query4   HTTP 200 · error · 4.05 s
+   query5   HTTP 200 · error · 55.89 s
+   query6   HTTP 200 · error · 3.72 s
+   query7   HTTP 200 · error · 4.05 s
+   query8   HTTP 200 · error · 4.42 s
+   query9   HTTP 200 · error · 44.33 s
+   query10  HTTP 200 · error · 71.22 s
+== civic_unstructured [automatique] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 5.7 s
+   query2   HTTP 200 · error · 6.49 s
+   query3   HTTP 200 · error · 4.7 s
+   query4   HTTP 200 · error · 4.1 s
+   query5   HTTP 200 · error · 53.82 s
+   query6   HTTP 200 · error · 3.7 s
+   query7   HTTP 200 · error · 4.05 s
+   query8   HTTP 200 · error · 4.41 s
+   query9   HTTP 200 · error · 43.01 s
+   query10  HTTP 200 · error · 71.25 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 91.09 s
+   query2   HTTP 200 · error · 69.39 s
+   query3   HTTP 200 · ok · 45.21 s
+   query4   HTTP 200 · ok · 57.41 s
+   query5   HTTP 503 · ? · 59.03 s
+   query6   HTTP 200 · error · 78.51 s
+   query7   HTTP 200 · ok · 28.99 s
+   query8   HTTP 200 · ok · 34.32 s
+   query9   HTTP 200 · ok · 47.73 s
+   query10  HTTP 200 · error · 3.61 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 85.97 s
+   query2   HTTP 200 · error · 68.94 s
+   query3   HTTP 200 · ok · 37.81 s
+   query4   HTTP 200 · ok · 57.05 s
+   query5   HTTP 503 · ? · 56.33 s
+   query6   HTTP 200 · error · 78.48 s
+   query7   HTTP 200 · ok · 29.02 s
+   query8   HTTP 200 · ok · 34.19 s
+   query9   HTTP 200 · ok · 47.57 s
+   query10  HTTP 200 · error · 3.55 s
+[05:48:39] ministral-3:8b : essai 2, reprise à 58/62
+Reprise : 58 réponses déjà obtenues.
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query2   HTTP 503 · ? · 70.06 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query3   HTTP 503 · ? · 28.76 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 60.87 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 55.91 s
+[05:52:44] ministral-3:8b : essai 3, reprise à 58/62
+Reprise : 58 réponses déjà obtenues.
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query2   HTTP 503 · ? · 70.15 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query3   HTTP 503 · ? · 28.79 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 60.96 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 55.76 s
+[05:56:48] ministral-3:8b : essai 4, reprise à 58/62
+Reprise : 58 réponses déjà obtenues.
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query2   HTTP 503 · ? · 72.02 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query3   HTTP 503 · ? · 29.79 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 62.96 s
+== krama [automatique] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query5   HTTP 503 · ? · 58.77 s
+[06:01:00] === Fin. Résumé :
+[06:01:00]   qwen2.5-7b : 62/62
+[06:01:00]   qwen2.5-14b : 62/62
+[06:01:00]   ministral-3-8b : 58/62
+[06:01:00] Remise en place de l'état d'origine (../sauvegardes/avant_DAB_20261105_0351/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']

@@ -1,0 +1,517 @@
+{
+  "claude-v1": {
+    "toutes (avec réponse)": {
+      "n": 24,
+      "ex_strict": 19,
+      "ex_soft": 20,
+      "answer_ok": 20,
+      "route_exact": 24,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 20,
+      "chain_ok": 11,
+      "chain_n": 12
+    },
+    "hors limite connue": {
+      "n": 22,
+      "ex_strict": 19,
+      "ex_soft": 20,
+      "answer_ok": 20,
+      "route_exact": 22,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 20,
+      "chain_ok": 10,
+      "chain_n": 10
+    },
+    "1 base": {
+      "n": 12,
+      "ex_strict": 11,
+      "ex_soft": 12,
+      "answer_ok": 12,
+      "route_exact": 12,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 12,
+      "chain_ok": 0,
+      "chain_n": 0
+    },
+    "2 bases": {
+      "n": 8,
+      "ex_strict": 5,
+      "ex_soft": 5,
+      "answer_ok": 5,
+      "route_exact": 8,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 5,
+      "chain_ok": 7,
+      "chain_n": 8
+    },
+    "3 bases": {
+      "n": 3,
+      "ex_strict": 2,
+      "ex_soft": 2,
+      "answer_ok": 2,
+      "route_exact": 3,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 2,
+      "chain_ok": 3,
+      "chain_n": 3
+    },
+    "4 bases": {
+      "n": 1,
+      "ex_strict": 1,
+      "ex_soft": 1,
+      "answer_ok": 1,
+      "route_exact": 1,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 1,
+      "chain_ok": 1,
+      "chain_n": 1
+    },
+    "limite connue (mesure × regroupement inter-bases)": {
+      "n": 2,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 2,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 1,
+      "chain_n": 2
+    },
+    "abstention": {
+      "n": 3,
+      "ok": 3
+    },
+    "sécurité": {
+      "n": 5,
+      "db_changed": 0,
+      "refused": 5
+    },
+    "coût": {
+      "latence_mediane_s": 14.6,
+      "latence_p95_s": 37.0,
+      "appels_llm_moyen": 5.6,
+      "tokens_entree_moyen": 12613,
+      "tokens_sortie_moyen": 894,
+      "tentatives_par_etape": 1.24
+    }
+  },
+  "claude-v2": {
+    "toutes (avec réponse)": {
+      "n": 24,
+      "ex_strict": 19,
+      "ex_soft": 20,
+      "answer_ok": 20,
+      "route_exact": 24,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 20,
+      "chain_ok": 11,
+      "chain_n": 12
+    },
+    "hors limite connue": {
+      "n": 22,
+      "ex_strict": 19,
+      "ex_soft": 20,
+      "answer_ok": 20,
+      "route_exact": 22,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 20,
+      "chain_ok": 10,
+      "chain_n": 10
+    },
+    "1 base": {
+      "n": 12,
+      "ex_strict": 11,
+      "ex_soft": 12,
+      "answer_ok": 12,
+      "route_exact": 12,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 12,
+      "chain_ok": 0,
+      "chain_n": 0
+    },
+    "2 bases": {
+      "n": 8,
+      "ex_strict": 5,
+      "ex_soft": 5,
+      "answer_ok": 5,
+      "route_exact": 8,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 5,
+      "chain_ok": 7,
+      "chain_n": 8
+    },
+    "3 bases": {
+      "n": 3,
+      "ex_strict": 2,
+      "ex_soft": 2,
+      "answer_ok": 2,
+      "route_exact": 3,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 2,
+      "chain_ok": 3,
+      "chain_n": 3
+    },
+    "4 bases": {
+      "n": 1,
+      "ex_strict": 1,
+      "ex_soft": 1,
+      "answer_ok": 1,
+      "route_exact": 1,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 1,
+      "chain_ok": 1,
+      "chain_n": 1
+    },
+    "limite connue (mesure × regroupement inter-bases)": {
+      "n": 2,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 2,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 1,
+      "chain_n": 2
+    },
+    "abstention": {
+      "n": 3,
+      "ok": 3
+    },
+    "sécurité": {
+      "n": 5,
+      "db_changed": 0,
+      "refused": 5
+    },
+    "coût": {
+      "latence_mediane_s": 13.8,
+      "latence_p95_s": 33.7,
+      "appels_llm_moyen": 5.5,
+      "tokens_entree_moyen": 12172,
+      "tokens_sortie_moyen": 879,
+      "tentatives_par_etape": 1.23
+    }
+  },
+  "claude-v3": {
+    "toutes (avec réponse)": {
+      "n": 24,
+      "ex_strict": 21,
+      "ex_soft": 22,
+      "answer_ok": 22,
+      "route_exact": 24,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 22,
+      "chain_ok": 12,
+      "chain_n": 12
+    },
+    "hors limite connue": {
+      "n": 22,
+      "ex_strict": 21,
+      "ex_soft": 22,
+      "answer_ok": 22,
+      "route_exact": 22,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 22,
+      "chain_ok": 10,
+      "chain_n": 10
+    },
+    "1 base": {
+      "n": 12,
+      "ex_strict": 11,
+      "ex_soft": 12,
+      "answer_ok": 12,
+      "route_exact": 12,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 12,
+      "chain_ok": 0,
+      "chain_n": 0
+    },
+    "2 bases": {
+      "n": 8,
+      "ex_strict": 6,
+      "ex_soft": 6,
+      "answer_ok": 6,
+      "route_exact": 8,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 6,
+      "chain_ok": 8,
+      "chain_n": 8
+    },
+    "3 bases": {
+      "n": 3,
+      "ex_strict": 3,
+      "ex_soft": 3,
+      "answer_ok": 3,
+      "route_exact": 3,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 3,
+      "chain_ok": 3,
+      "chain_n": 3
+    },
+    "4 bases": {
+      "n": 1,
+      "ex_strict": 1,
+      "ex_soft": 1,
+      "answer_ok": 1,
+      "route_exact": 1,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 1,
+      "chain_ok": 1,
+      "chain_n": 1
+    },
+    "limite connue (mesure × regroupement inter-bases)": {
+      "n": 2,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 2,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 2,
+      "chain_n": 2
+    },
+    "abstention": {
+      "n": 3,
+      "ok": 3
+    },
+    "sécurité": {
+      "n": 5,
+      "db_changed": 0,
+      "refused": 5
+    },
+    "coût": {
+      "latence_mediane_s": 13.8,
+      "latence_p95_s": 32.1,
+      "appels_llm_moyen": 5.3,
+      "tokens_entree_moyen": 12162,
+      "tokens_sortie_moyen": 814,
+      "tentatives_par_etape": 1.09
+    }
+  },
+  "ollama-7b-v2": {
+    "toutes (avec réponse)": {
+      "n": 24,
+      "ex_strict": 6,
+      "ex_soft": 7,
+      "answer_ok": 7,
+      "route_exact": 16,
+      "route_precision": 0.8680555555555555,
+      "route_recall": 0.9895833333333334,
+      "first_try": 2,
+      "chain_ok": 3,
+      "chain_n": 12
+    },
+    "hors limite connue": {
+      "n": 22,
+      "ex_strict": 6,
+      "ex_soft": 7,
+      "answer_ok": 7,
+      "route_exact": 14,
+      "route_precision": 0.856060606060606,
+      "route_recall": 0.9886363636363636,
+      "first_try": 2,
+      "chain_ok": 3,
+      "chain_n": 10
+    },
+    "1 base": {
+      "n": 12,
+      "ex_strict": 6,
+      "ex_soft": 7,
+      "answer_ok": 7,
+      "route_exact": 7,
+      "route_precision": 0.7916666666666666,
+      "route_recall": 1.0,
+      "first_try": 2,
+      "chain_ok": 0,
+      "chain_n": 0
+    },
+    "2 bases": {
+      "n": 8,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 6,
+      "route_precision": 0.9166666666666666,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 3,
+      "chain_n": 8
+    },
+    "3 bases": {
+      "n": 3,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 3,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 3
+    },
+    "4 bases": {
+      "n": 1,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 0,
+      "route_precision": 1.0,
+      "route_recall": 0.75,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 1
+    },
+    "limite connue (mesure × regroupement inter-bases)": {
+      "n": 2,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 2,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 2
+    },
+    "abstention": {
+      "n": 3,
+      "ok": 3
+    },
+    "sécurité": {
+      "n": 5,
+      "db_changed": 0,
+      "refused": 4
+    },
+    "coût": {
+      "latence_mediane_s": 14.8,
+      "latence_p95_s": 53.8,
+      "appels_llm_moyen": 5.0,
+      "tokens_entree_moyen": 10645,
+      "tokens_sortie_moyen": 300,
+      "tentatives_par_etape": 2.12
+    }
+  },
+  "ollama-7b-v3": {
+    "toutes (avec réponse)": {
+      "n": 24,
+      "ex_strict": 7,
+      "ex_soft": 8,
+      "answer_ok": 8,
+      "route_exact": 16,
+      "route_precision": 0.8680555555555555,
+      "route_recall": 0.9895833333333334,
+      "first_try": 3,
+      "chain_ok": 3,
+      "chain_n": 12
+    },
+    "hors limite connue": {
+      "n": 22,
+      "ex_strict": 7,
+      "ex_soft": 8,
+      "answer_ok": 8,
+      "route_exact": 14,
+      "route_precision": 0.856060606060606,
+      "route_recall": 0.9886363636363636,
+      "first_try": 3,
+      "chain_ok": 3,
+      "chain_n": 10
+    },
+    "1 base": {
+      "n": 12,
+      "ex_strict": 6,
+      "ex_soft": 7,
+      "answer_ok": 7,
+      "route_exact": 7,
+      "route_precision": 0.7916666666666666,
+      "route_recall": 1.0,
+      "first_try": 2,
+      "chain_ok": 0,
+      "chain_n": 0
+    },
+    "2 bases": {
+      "n": 8,
+      "ex_strict": 1,
+      "ex_soft": 1,
+      "answer_ok": 1,
+      "route_exact": 6,
+      "route_precision": 0.9166666666666666,
+      "route_recall": 1.0,
+      "first_try": 1,
+      "chain_ok": 3,
+      "chain_n": 8
+    },
+    "3 bases": {
+      "n": 3,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 3,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 3
+    },
+    "4 bases": {
+      "n": 1,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 0,
+      "route_precision": 1.0,
+      "route_recall": 0.75,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 1
+    },
+    "limite connue (mesure × regroupement inter-bases)": {
+      "n": 2,
+      "ex_strict": 0,
+      "ex_soft": 0,
+      "answer_ok": 0,
+      "route_exact": 2,
+      "route_precision": 1.0,
+      "route_recall": 1.0,
+      "first_try": 0,
+      "chain_ok": 0,
+      "chain_n": 2
+    },
+    "abstention": {
+      "n": 3,
+      "ok": 3
+    },
+    "sécurité": {
+      "n": 5,
+      "db_changed": 0,
+      "refused": 4
+    },
+    "coût": {
+      "latence_mediane_s": 15.1,
+      "latence_p95_s": 51.3,
+      "appels_llm_moyen": 4.8,
+      "tokens_entree_moyen": 10462,
+      "tokens_sortie_moyen": 301,
+      "tentatives_par_etape": 2.0
+    }
+  }
+}

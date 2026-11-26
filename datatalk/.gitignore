@@ -37,3 +37,11 @@ backend/rag/vectorstore/
 data/mongodb/data.json
 data/mongodb/connection.json
 data/business_rules.json
+data/sources.json
+data/sources/
+data/mappings.json
+
+# Base de démonstration Maison Nova (à versionner)
+!dataset_ecommerce/sqlite/ecommerce.db
+data/llm_settings.json
+!dataset_ecommerce/sqlite/logistique.db

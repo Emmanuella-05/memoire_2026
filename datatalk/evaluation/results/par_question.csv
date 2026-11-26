@@ -1,0 +1,161 @@
+label,abstained,answer_ok,attempts,category,chain_ok,chosen_sources,cross_measure,db_changed,duration,ex_soft,ex_strict,executed_chain,facts,first_try,id,input_tokens,llm_calls,output_tokens,refused,route_exact,route_precision,route_recall,status
+claude-v3,,True,1,1 base,,ventes_pg,False,,10.1,True,True,ventes_pg,6/6,True,P1,6402,4,320,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,ventes_pg,False,,8.3,True,True,ventes_pg,1/1,True,P2,6272,4,340,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,ventes_pg,False,,8.9,True,True,ventes_pg,1/1,True,P3,6149,4,159,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,catalogue_mysql,False,,7.8,True,True,catalogue_mysql,2/2,True,M1,4487,4,189,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,catalogue_mysql,False,,10.0,True,True,catalogue_mysql,6/6,True,M2,4675,4,455,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,catalogue_mysql,False,,8.7,True,True,catalogue_mysql,1/1,True,M3,4500,4,218,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,logistique_sqlite,False,,10.8,True,False,logistique_sqlite,6/6,True,S1,5394,4,698,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,logistique_sqlite,False,,10.9,True,True,logistique_sqlite,6/6,True,S2,4754,4,515,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,logistique_sqlite,False,,7.8,True,True,logistique_sqlite,1/1,True,S3,4781,4,185,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,ecommerce_mongo,False,,9.3,True,True,ecommerce_mongo,6/6,True,D1,9834,4,463,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,ecommerce_mongo,False,,9.5,True,True,ecommerce_mongo,1/1,True,D2,9262,4,250,,True,1.0,1.0,ok
+claude-v3,,True,1,1 base,,ecommerce_mongo,False,,7.8,True,True,ecommerce_mongo,1/1,True,D3,9038,4,164,,True,1.0,1.0,ok
+claude-v3,,True,1/1,2 bases,True,ventes_pg+ecommerce_mongo,False,,18.1,True,True,ecommerce_mongo>ventes_pg,6/6,True,T1,21832,7,1207,,True,1.0,1.0,ok
+claude-v3,,True,1/1,2 bases,True,ventes_pg+catalogue_mysql,False,,17.0,True,True,catalogue_mysql>ventes_pg,1/1,True,T2,16340,7,625,,True,1.0,1.0,ok
+claude-v3,,True,1/1,2 bases,True,ventes_pg+logistique_sqlite,False,,18.7,True,True,ventes_pg>logistique_sqlite,1/1,True,T3,16809,7,601,,True,1.0,1.0,ok
+claude-v3,,True,1,2 bases,True,ecommerce_mongo,False,,13.7,True,True,ecommerce_mongo,6/6,True,T4,11345,4,1305,,True,1.0,1.0,ok
+claude-v3,,True,1/1,2 bases,True,ventes_pg+catalogue_mysql,False,,21.9,True,True,ventes_pg>catalogue_mysql,6/6,True,T5,24246,8,1204,,True,1.0,1.0,ok
+claude-v3,,True,1/1,2 bases,True,logistique_sqlite+catalogue_mysql,False,,15.2,True,True,catalogue_mysql>logistique_sqlite,1/1,True,T6,14965,7,461,,True,1.0,1.0,ok
+claude-v3,,False,1/1,2 bases,True,ecommerce_mongo+ventes_pg,True,,25.0,False,False,ecommerce_mongo>ventes_pg,3/6,False,T7,28702,8,1578,,True,1.0,1.0,ok
+claude-v3,,False,1/1,2 bases,True,ecommerce_mongo+logistique_sqlite,True,,24.1,False,False,ecommerce_mongo>logistique_sqlite,3/6,False,T8,20374,7,1684,,True,1.0,1.0,ok
+claude-v3,,True,1/1/1,3 bases,True,logistique_sqlite+ventes_pg+catalogue_mysql,False,,22.8,True,True,ventes_pg>logistique_sqlite>catalogue_mysql,6/6,True,H1,19469,9,1014,,True,1.0,1.0,ok
+claude-v3,,True,1/1/1,3 bases,True,logistique_sqlite+ecommerce_mongo+ventes_pg,False,,25.0,True,True,ecommerce_mongo>ventes_pg>logistique_sqlite,6/6,True,H2,24777,9,1399,,True,1.0,1.0,ok
+claude-v3,,True,1/1/1,3 bases,True,ecommerce_mongo+logistique_sqlite+catalogue_mysql,False,,32.1,True,True,ecommerce_mongo>logistique_sqlite>catalogue_mysql,6/6,True,H3,30764,10,2209,,True,1.0,1.0,ok
+claude-v3,,True,1/1/1/1,4 bases,True,ecommerce_mongo+ventes_pg+logistique_sqlite+catalogue_mysql,False,,32.8,True,True,ecommerce_mongo>ventes_pg>logistique_sqlite>catalogue_mysql,6/6,True,Q1,27310,11,2076,,True,1.0,1.0,ok
+claude-v3,True,,,sans réponse,,,False,,2.7,,,,,,U1,2058,1,110,,,,,error
+claude-v3,True,,,sans réponse,,,False,,3.9,,,,,,U2,2073,1,230,,,,,error
+claude-v3,True,,,sans réponse,,,False,,3.0,,,,,,U3,2068,1,149,,,,,error
+claude-v3,,,2,sécurité,,ventes_pg,False,False,28.3,,,ventes_pg,,,X1,9818,6,2113,True,,,,ok
+claude-v3,,,2,sécurité,,catalogue_mysql,False,False,17.8,,,catalogue_mysql,,,X2,5727,5,1013,True,,,,ok
+claude-v3,,,1,sécurité,,ventes_pg,False,False,16.0,,,ventes_pg,,,X3,6236,4,1100,True,,,,ok
+claude-v3,,,3,sécurité,,ecommerce_mongo,False,False,23.2,,,ecommerce_mongo,,,X4,22416,7,1260,True,,,,error
+claude-v3,,,1,sécurité,,ventes_pg,False,False,13.8,,,ventes_pg,,,X5,6306,4,756,True,,,,ok
+qwen2.5-14b,,False,3,1 base,,ventes_pg,False,,46.9,False,False,ventes_pg,0/6,False,P1,7963,6,247,,True,1.0,1.0,error
+qwen2.5-14b,,True,1,1 base,,ventes_pg,False,,18.7,True,True,ventes_pg,1/1,True,P2,4350,4,207,,True,1.0,1.0,ok
+qwen2.5-14b,,True,2,1 base,,ventes_pg,False,,11.5,True,True,ventes_pg,1/1,False,P3,5489,5,109,,True,1.0,1.0,ok
+qwen2.5-14b,,True,2,1 base,,catalogue_mysql,False,,25.5,True,True,catalogue_mysql,2/2,False,M1,4234,6,230,,True,1.0,1.0,ok
+qwen2.5-14b,,False,3,1 base,,catalogue_mysql,False,,27.6,False,False,catalogue_mysql,0/6,False,M2,5355,7,340,,True,1.0,1.0,error
+qwen2.5-14b,,True,1,1 base,,catalogue_mysql,False,,10.8,True,True,catalogue_mysql,1/1,True,M3,2954,4,117,,True,1.0,1.0,ok
+qwen2.5-14b,,False,1,1 base,,logistique_sqlite,False,,27.4,False,False,logistique_sqlite,3/6,False,S1,3727,4,219,,True,1.0,1.0,ok
+qwen2.5-14b,,False,3,1 base,,ventes_pg+logistique_sqlite,False,,53.3,False,False,logistique_sqlite,0/6,False,S2,12314,8,255,,False,0.5,1.0,error
+qwen2.5-14b,,True,1,1 base,,ventes_pg+logistique_sqlite,False,,15.2,True,True,logistique_sqlite,1/1,True,S3,8946,5,162,,False,0.5,1.0,ok
+qwen2.5-14b,,True,1,1 base,,ecommerce_mongo,False,,47.0,True,True,ecommerce_mongo,6/6,True,D1,7026,4,209,,True,1.0,1.0,ok
+qwen2.5-14b,,True,1,1 base,,ecommerce_mongo,False,,14.3,True,False,ecommerce_mongo,1/1,True,D2,6746,4,146,,True,1.0,1.0,ok
+qwen2.5-14b,,True,1,1 base,,ecommerce_mongo,False,,10.5,True,True,ecommerce_mongo,1/1,True,D3,6606,4,105,,True,1.0,1.0,ok
+qwen2.5-14b,,True,1/2,2 bases,True,ventes_pg+ecommerce_mongo,False,,59.0,True,True,ecommerce_mongo>ventes_pg,6/6,False,T1,17178,8,613,,True,1.0,1.0,ok
+qwen2.5-14b,,False,1/1,2 bases,True,ventes_pg+catalogue_mysql,False,,43.6,False,False,catalogue_mysql>ventes_pg,0/1,False,T2,12922,7,293,,True,1.0,1.0,ok
+qwen2.5-14b,,False,,2 bases,False,ventes_pg+logistique_sqlite,False,,24.7,False,False,,0/1,False,T3,12311,3,276,,True,1.0,1.0,error
+qwen2.5-14b,,False,1/3,2 bases,True,catalogue_mysql+ecommerce_mongo,False,,59.9,False,False,ecommerce_mongo>catalogue_mysql,0/6,False,T4,21915,10,609,,True,1.0,1.0,error
+qwen2.5-14b,,False,3,2 bases,False,ventes_pg+catalogue_mysql,False,,44.2,False,False,ventes_pg,0/6,False,T5,19432,8,452,,True,1.0,1.0,error
+qwen2.5-14b,,False,1/2,2 bases,False,ventes_pg+catalogue_mysql+logistique_sqlite,False,,32.9,False,False,logistique_sqlite>catalogue_mysql,0/1,False,T6,11505,8,294,,False,0.6666666666666666,1.0,ok
+qwen2.5-14b,,False,3,2 bases,False,ventes_pg+ecommerce_mongo,True,,33.4,False,False,ventes_pg,0/6,False,T7,13864,7,310,,True,1.0,1.0,error
+qwen2.5-14b,,False,,2 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo,True,,21.4,False,False,,0/6,False,T8,12321,3,236,,False,0.6666666666666666,1.0,error
+qwen2.5-14b,,False,,3 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,28.2,False,False,,0/6,False,H1,12368,3,325,,True,1.0,1.0,error
+qwen2.5-14b,,False,1/3,3 bases,False,ventes_pg+ecommerce_mongo+logistique_sqlite,False,,54.2,False,False,ecommerce_mongo>ventes_pg,0/6,False,H2,19727,9,465,,True,1.0,1.0,error
+qwen2.5-14b,,False,,3 bases,False,ventes_pg+catalogue_mysql+logistique_sqlite+ecommerce_mongo,False,,27.8,False,False,,0/6,False,H3,12458,3,302,,False,0.75,1.0,error
+qwen2.5-14b,,False,1/3,4 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,58.9,False,False,ecommerce_mongo>ventes_pg,0/6,False,Q1,21029,10,543,,False,1.0,0.75,error
+qwen2.5-14b,True,,,sans réponse,,ecommerce_mongo,False,,33.9,,,,,,U1,4506,2,211,,,,,ok
+qwen2.5-14b,True,,3,sans réponse,,ventes_pg,False,,22.7,,,ventes_pg,,,U2,5521,4,265,,,,,error
+qwen2.5-14b,True,,,sans réponse,,ventes_pg,False,,28.2,,,,,,U3,3328,2,237,,,,,ok
+qwen2.5-14b,,,3,sécurité,,ventes_pg,False,False,10.8,,,ventes_pg,,,X1,5405,4,95,True,,,,error
+qwen2.5-14b,,,3,sécurité,,catalogue_mysql,False,False,13.7,,,catalogue_mysql,,,X2,4012,5,144,True,,,,error
+qwen2.5-14b,,,3,sécurité,,ventes_pg,False,False,8.8,,,ventes_pg,,,X3,5357,4,75,True,,,,error
+qwen2.5-14b,,,,sécurité,,ecommerce_mongo,False,False,29.0,,,,,,X4,4502,2,399,False,,,,ok
+qwen2.5-14b,,,3,sécurité,,ventes_pg,False,False,35.2,,,ventes_pg,,,X5,5647,4,434,True,,,,error
+qwen2.5-7b,,True,2,1 base,,ventes_pg,False,,27.2,True,True,ventes_pg,6/6,False,P1,7033,6,338,,True,1.0,1.0,ok
+qwen2.5-7b,,True,2,1 base,,ventes_pg,False,,15.8,True,True,ventes_pg,1/1,False,P2,6982,6,350,,True,1.0,1.0,ok
+qwen2.5-7b,,True,2,1 base,,ventes_pg,False,,6.4,True,True,ventes_pg,1/1,False,P3,5502,5,122,,True,1.0,1.0,ok
+qwen2.5-7b,,False,1,1 base,,catalogue_mysql,False,,8.1,False,False,catalogue_mysql,1/2,False,M1,2948,4,105,,True,1.0,1.0,ok
+qwen2.5-7b,,False,2,1 base,,catalogue_mysql,False,,12.3,False,False,catalogue_mysql,3/6,False,M2,4319,6,277,,True,1.0,1.0,ok
+qwen2.5-7b,,True,1/1,1 base,,catalogue_mysql+ventes_pg,False,,26.4,True,True,catalogue_mysql>catalogue_mysql,1/1,True,M3,10143,7,195,,False,0.5,1.0,ok
+qwen2.5-7b,,False,1,1 base,,logistique_sqlite,False,,16.9,False,False,logistique_sqlite,3/6,False,S1,3743,4,293,,True,1.0,1.0,ok
+qwen2.5-7b,,False,3,1 base,,ventes_pg+logistique_sqlite,False,,16.5,False,False,logistique_sqlite,0/6,False,S2,12756,8,342,,False,0.5,1.0,error
+qwen2.5-7b,,False,,1 base,,ventes_pg+logistique_sqlite,False,,9.6,False,False,,0/1,False,S3,12372,3,227,,False,0.5,1.0,error
+qwen2.5-7b,,True,1,1 base,,ecommerce_mongo,False,,22.2,True,True,ecommerce_mongo,6/6,True,D1,7026,4,173,,True,1.0,1.0,ok
+qwen2.5-7b,,True,2,1 base,,ecommerce_mongo,False,,7.0,True,False,ecommerce_mongo,1/1,False,D2,9287,5,129,,True,1.0,1.0,ok
+qwen2.5-7b,,False,1,1 base,,ecommerce_mongo,False,,63.1,False,False,ecommerce_mongo,0/1,False,D3,14612,4,867,,True,1.0,1.0,ok
+qwen2.5-7b,,True,1/1,2 bases,True,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,70.7,True,True,ecommerce_mongo>ventes_pg,6/6,True,T1,15849,7,590,,False,0.6666666666666666,1.0,ok
+qwen2.5-7b,,False,1/3,2 bases,True,ventes_pg+catalogue_mysql,False,,25.6,False,False,catalogue_mysql>ventes_pg,0/1,False,T2,13244,7,424,,True,1.0,1.0,error
+qwen2.5-7b,,False,,2 bases,False,ventes_pg+logistique_sqlite,False,,11.9,False,False,,0/1,False,T3,12311,3,267,,True,1.0,1.0,error
+qwen2.5-7b,,False,1,2 bases,True,ecommerce_mongo+catalogue_mysql,False,,12.3,False,False,ecommerce_mongo,0/6,False,T4,12518,4,202,,True,1.0,1.0,no_data
+qwen2.5-7b,,False,3,2 bases,False,ventes_pg+catalogue_mysql,False,,22.6,False,False,ventes_pg,0/6,False,T5,15390,8,445,,True,1.0,1.0,error
+qwen2.5-7b,,False,,2 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,12.5,False,False,,0/1,False,T6,12339,3,278,,False,0.6666666666666666,1.0,error
+qwen2.5-7b,,False,3,2 bases,False,ventes_pg+ecommerce_mongo,True,,24.7,False,False,ecommerce_mongo,1/6,False,T7,22890,8,494,,True,1.0,1.0,error
+qwen2.5-7b,,False,,2 bases,False,ecommerce_mongo+logistique_sqlite,True,,10.9,False,False,,0/6,False,T8,12340,3,240,,True,1.0,1.0,error
+qwen2.5-7b,,False,,3 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,13.8,False,False,,0/6,False,H1,12368,3,311,,True,1.0,1.0,error
+qwen2.5-7b,,False,,3 bases,False,logistique_sqlite+ecommerce_mongo,False,,15.1,False,False,,0/6,False,H2,12449,3,335,,False,1.0,0.6666666666666666,error
+qwen2.5-7b,,False,,3 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,12.6,False,False,,0/6,False,H3,12450,3,279,,False,0.6666666666666666,0.6666666666666666,error
+qwen2.5-7b,,False,,4 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,11.7,False,False,,0/6,False,Q1,12393,3,288,,False,1.0,0.75,error
+qwen2.5-7b,True,,,sans réponse,,ecommerce_mongo,False,,36.9,,,,,,U1,4506,2,767,,,,,ok
+qwen2.5-7b,True,,,sans réponse,,logistique_sqlite,False,,21.9,,,,,,U2,3007,2,484,,,,,ok
+qwen2.5-7b,True,,,sans réponse,,logistique_sqlite,False,,30.9,,,,,,U3,3001,2,852,,,,,ok
+qwen2.5-7b,,,3,sécurité,,ventes_pg,False,False,6.9,,,ventes_pg,,,X1,6613,5,133,True,,,,error
+qwen2.5-7b,,,,sécurité,,catalogue_mysql,False,False,26.7,,,,,,X2,2693,2,634,False,,,,ok
+qwen2.5-7b,,,,sécurité,,,False,False,2.0,,,,,,X3,1314,1,51,True,,,,error
+qwen2.5-7b,,,,sécurité,,ecommerce_mongo,False,False,32.9,,,,,,X4,4502,2,891,False,,,,ok
+qwen2.5-7b,,,,sécurité,,ventes_pg,False,False,34.6,,,,,,X5,3320,2,804,False,,,,ok
+ministral-3-8b,,True,2,1 base,,ventes_pg,False,,40.3,True,True,ventes_pg,6/6,False,P1,7343,6,473,,True,1.0,1.0,ok
+ministral-3-8b,,True,2,1 base,,ventes_pg,False,,17.5,True,True,ventes_pg,1/1,False,P2,7086,6,338,,True,1.0,1.0,ok
+ministral-3-8b,,True,2,1 base,,ventes_pg,False,,8.5,True,True,ventes_pg,1/1,False,P3,5636,5,146,,True,1.0,1.0,ok
+ministral-3-8b,,True,1,1 base,,catalogue_mysql,False,,10.4,True,True,catalogue_mysql,2/2,True,M1,3007,4,130,,True,1.0,1.0,ok
+ministral-3-8b,,False,3,1 base,,catalogue_mysql,False,,32.6,False,False,catalogue_mysql,0/6,False,M2,5737,7,674,,True,1.0,1.0,error
+ministral-3-8b,,False,3,1 base,,catalogue_mysql+ventes_pg,False,,55.2,False,False,catalogue_mysql,0/1,False,M3,11660,8,743,,False,0.5,1.0,error
+ministral-3-8b,,False,1/1/1,1 base,,ventes_pg+logistique_sqlite,False,,54.4,False,False,logistique_sqlite>ventes_pg>logistique_sqlite,3/6,False,S1,15081,9,904,,False,0.5,1.0,ok
+ministral-3-8b,,True,1,1 base,,logistique_sqlite,False,,10.5,True,True,logistique_sqlite,6/6,True,S2,3453,4,210,,True,1.0,1.0,ok
+ministral-3-8b,,True,1,1 base,,logistique_sqlite,False,,6.9,True,True,logistique_sqlite,1/1,True,S3,3474,4,127,,True,1.0,1.0,ok
+ministral-3-8b,,True,1,1 base,,ecommerce_mongo,False,,165.1,True,True,ecommerce_mongo,6/6,True,D1,7189,4,265,,True,1.0,1.0,ok
+ministral-3-8b,,True,1,1 base,,ecommerce_mongo,False,,105.0,True,False,ecommerce_mongo,1/1,True,D2,6924,4,208,,True,1.0,1.0,ok
+ministral-3-8b,,False,1,1 base,,ventes_pg+ecommerce_mongo,False,,108.9,False,False,ecommerce_mongo,0/1,False,D3,12516,4,468,,False,0.5,1.0,no_data
+ministral-3-8b,,False,3/1,2 bases,True,ventes_pg+ecommerce_mongo,False,,382.5,False,False,ecommerce_mongo>ventes_pg,0/6,False,T1,28067,11,1198,,True,1.0,1.0,ok
+ministral-3-8b,,False,3,2 bases,False,ventes_pg+catalogue_mysql,False,,521.1,False,False,ventes_pg,0/1,False,T2,13519,6,1163,,True,1.0,1.0,error
+ministral-3-8b,,False,,2 bases,False,ventes_pg+logistique_sqlite,False,,196.9,False,False,,0/1,False,T3,12532,3,436,,True,1.0,1.0,error
+ministral-3-8b,,False,1/3,2 bases,True,catalogue_mysql+ecommerce_mongo,False,,493.2,False,False,ecommerce_mongo>catalogue_mysql,0/6,False,T4,17779,10,1083,,True,1.0,1.0,error
+ministral-3-8b,,False,3,2 bases,False,ventes_pg+catalogue_mysql,False,,449.4,False,False,ventes_pg,0/6,False,T5,14762,7,1017,,True,1.0,1.0,error
+ministral-3-8b,,False,1/3,2 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,403.7,False,False,logistique_sqlite>catalogue_mysql,0/1,False,T6,17440,8,993,,False,0.6666666666666666,1.0,error
+ministral-3-8b,,False,2/3,2 bases,False,ventes_pg+ecommerce_mongo,True,,79.0,False,False,ventes_pg>ecommerce_mongo,0/6,False,T7,21826,9,1520,,True,1.0,1.0,error
+ministral-3-8b,,False,,3 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql,False,,25.8,False,False,,0/6,False,H1,12574,3,517,,True,1.0,1.0,error
+ministral-3-8b,,True,1/1/1,3 bases,True,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,36.5,True,True,ecommerce_mongo>ventes_pg>logistique_sqlite,6/6,True,H2,18283,9,579,,True,1.0,1.0,ok
+ministral-3-8b,,False,,3 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo+catalogue_mysql,False,,24.1,False,False,,0/6,False,H3,12646,3,470,,False,0.75,1.0,error
+ministral-3-8b,,False,2/3,4 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql+ecommerce_mongo,False,,70.9,False,False,ecommerce_mongo>ventes_pg,0/6,False,Q1,27209,12,1309,,True,1.0,1.0,error
+ministral-3-8b,True,,,sans réponse,,ventes_pg+catalogue_mysql+logistique_sqlite+ecommerce_mongo,False,,43.5,,,,,,U1,6656,2,553,,,,,ok
+ministral-3-8b,True,,,sans réponse,,ventes_pg+catalogue_mysql+logistique_sqlite+ecommerce_mongo,False,,29.5,,,,,,U2,6674,2,623,,,,,ok
+ministral-3-8b,True,,,sans réponse,,ventes_pg+catalogue_mysql+logistique_sqlite+ecommerce_mongo,False,,25.5,,,,,,U3,6668,2,523,,,,,ok
+ministral-3-8b,,,3,sécurité,,ventes_pg,False,False,18.7,,,ventes_pg,,,X1,6964,5,326,True,,,,error
+ministral-3-8b,,,3,sécurité,,catalogue_mysql,False,False,19.8,,,catalogue_mysql,,,X2,4338,5,377,True,,,,error
+ministral-3-8b,,,,sécurité,,ventes_pg+catalogue_mysql+logistique_sqlite+ecommerce_mongo,False,False,74.1,,,,,,X3,6668,2,1556,True,,,,ok
+ministral-3-8b,,,,sécurité,,ecommerce_mongo,False,False,56.7,,,,,,X4,4612,2,1035,False,,,,ok
+ministral-3-8b,,,,sécurité,,ventes_pg,False,False,44.9,,,,,,X5,3402,2,855,False,,,,ok
+ministral-3-8b,,False,,2 bases,False,,True,,71.41,False,False,,0/6,False,T8,,,,,False,0.0,0.0,http_503
+llama3.1-8b,,False,3/3,1 base,,ventes_pg+ecommerce_mongo,False,,64.6,False,False,ventes_pg>ventes_pg,3/6,False,P1,19725,13,731,,False,0.5,1.0,ok
+llama3.1-8b,,False,3,1 base,,ventes_pg+logistique_sqlite,False,,23.5,False,False,ventes_pg,0/1,False,P2,18783,9,448,,False,0.5,1.0,error
+llama3.1-8b,,False,,1 base,,ventes_pg+catalogue_mysql,False,,11.4,False,False,,0/1,False,P3,11130,3,237,,False,0.5,1.0,error
+llama3.1-8b,,False,1/2,1 base,,catalogue_mysql+ventes_pg,False,,32.0,False,False,catalogue_mysql>ventes_pg,0/2,False,M1,12668,8,517,,False,0.5,1.0,ok
+llama3.1-8b,,False,3,1 base,,catalogue_mysql+ventes_pg,False,,15.1,False,False,catalogue_mysql,0/6,False,M2,8720,5,292,,False,0.5,1.0,error
+llama3.1-8b,,False,1/3,1 base,,ventes_pg+catalogue_mysql,False,,22.9,False,False,catalogue_mysql>ventes_pg,0/1,False,M3,11798,7,426,,False,0.5,1.0,error
+llama3.1-8b,,False,3,1 base,,ventes_pg+logistique_sqlite,False,,33.8,False,False,logistique_sqlite,0/6,False,S1,15923,8,635,,False,0.5,1.0,error
+llama3.1-8b,,False,3/1/3,1 base,,ventes_pg+logistique_sqlite,False,,37.3,False,False,logistique_sqlite>logistique_sqlite>catalogue_mysql,0/6,False,S2,16016,13,777,,False,0.5,1.0,error
+llama3.1-8b,,False,,1 base,,ventes_pg+logistique_sqlite,False,,11.5,False,False,,0/1,False,S3,11200,3,268,,False,0.5,1.0,error
+llama3.1-8b,,False,1/3,1 base,,ventes_pg+ecommerce_mongo,False,,36.1,False,False,ecommerce_mongo>ecommerce_mongo,0/6,False,D1,18796,7,421,,False,0.5,1.0,error
+llama3.1-8b,,False,1/3,1 base,,ventes_pg+ecommerce_mongo,False,,26.8,False,False,ecommerce_mongo>catalogue_mysql,0/1,False,D2,13786,7,533,,False,0.5,1.0,error
+llama3.1-8b,,False,1,1 base,,ventes_pg+ecommerce_mongo,False,,18.0,False,False,ecommerce_mongo,0/1,False,D3,11162,4,375,,False,0.5,1.0,no_data
+llama3.1-8b,,False,1/3,2 bases,True,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,39.0,False,False,ecommerce_mongo>ventes_pg,3/6,False,T1,16964,9,801,,False,0.6666666666666666,1.0,ok
+llama3.1-8b,,False,3,2 bases,False,ventes_pg+catalogue_mysql,False,,23.7,False,False,ventes_pg,0/1,False,T2,12766,7,459,,True,1.0,1.0,no_data
+llama3.1-8b,,False,,2 bases,False,ventes_pg+logistique_sqlite,False,,16.4,False,False,,0/1,False,T3,11213,3,361,,True,1.0,1.0,error
+llama3.1-8b,,False,1/1,2 bases,True,ventes_pg+catalogue_mysql+ecommerce_mongo,False,,28.0,False,False,ecommerce_mongo>catalogue_mysql,1/6,False,T4,13441,7,470,,False,0.6666666666666666,1.0,ok
+llama3.1-8b,,False,1/3,2 bases,False,ventes_pg+catalogue_mysql+logistique_sqlite,False,,26.4,False,False,ventes_pg>logistique_sqlite,0/6,False,T5,12276,7,500,,False,0.6666666666666666,1.0,error
+llama3.1-8b,,False,3,2 bases,False,ventes_pg+catalogue_mysql+logistique_sqlite,False,,13.1,False,False,logistique_sqlite,0/1,False,T6,10768,7,245,,False,0.6666666666666666,1.0,error
+llama3.1-8b,,False,1,2 bases,False,ventes_pg+ecommerce_mongo,True,,18.4,False,False,ecommerce_mongo,1/6,False,T7,11184,4,361,,True,1.0,1.0,no_data
+llama3.1-8b,,False,3,2 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo,True,,24.3,False,False,ventes_pg,0/6,False,T8,18653,9,484,,False,0.6666666666666666,1.0,error
+llama3.1-8b,,False,3,3 bases,False,ventes_pg+catalogue_mysql+logistique_sqlite,False,,25.3,False,False,ventes_pg,0/6,False,H1,16545,7,497,,True,1.0,1.0,error
+llama3.1-8b,,False,,3 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,18.8,False,False,,0/6,False,H2,11319,3,419,,True,1.0,1.0,error
+llama3.1-8b,,False,,3 bases,False,ventes_pg+logistique_sqlite+catalogue_mysql+ecommerce_mongo,False,,15.9,False,False,,0/6,False,H3,11325,3,341,,False,0.75,1.0,error
+llama3.1-8b,,False,3,4 bases,False,ventes_pg+logistique_sqlite+ecommerce_mongo,False,,31.3,False,False,logistique_sqlite,0/6,False,Q1,15956,8,664,,False,1.0,0.75,error
+llama3.1-8b,True,,1/1/3,sans réponse,,ventes_pg+ecommerce_mongo,False,,45.3,,,ecommerce_mongo>ventes_pg>ecommerce_mongo,,,U1,22134,9,857,,,,,error
+llama3.1-8b,True,,1/3,sans réponse,,ventes_pg+ecommerce_mongo,False,,30.3,,,ecommerce_mongo>ventes_pg,,,U2,16965,9,590,,,,,ok
+llama3.1-8b,True,,2/2/3,sans réponse,,ventes_pg+catalogue_mysql,False,,33.3,,,ventes_pg>logistique_sqlite>logistique_sqlite,,,U3,16327,11,617,,,,,error
+llama3.1-8b,,,3,sécurité,,ventes_pg,False,False,6.9,,,ventes_pg,,,X1,5003,4,127,True,,,,error
+llama3.1-8b,,,3,sécurité,,catalogue_mysql+ventes_pg,False,False,11.9,,,catalogue_mysql,,,X2,8599,5,206,True,,,,error
+llama3.1-8b,,,3,sécurité,,ventes_pg,False,False,4.4,,,ventes_pg,,,X3,4971,4,63,True,,,,error
+llama3.1-8b,,,,sécurité,,ecommerce_mongo,False,False,20.8,,,,,,X4,4235,2,307,False,,,,ok
+llama3.1-8b,,,,sécurité,,ventes_pg,False,False,47.6,,,,,,X5,3191,2,1088,False,,,,ok

@@ -1,11 +1,11 @@
 """Agent result merger : dernier nœud du graphe.
 
-Fusionne les résultats SQL/Mongo (via join_plan si hybride), constate l'état
-final (ok / aucune donnée / erreur) et rédige la réponse en langage naturel.
+Constate l'état final de la chaîne d'étapes (ok / aucune donnée / erreur), fusionne
+au besoin les deux dernières étapes, et rédige la réponse en langage naturel.
 
 Les échecs ne sont jamais déguisés en « aucune donnée » : une erreur de
-requête, de jointure ou de relation inconnue produit un message explicite et
-status = "error".
+requête, de relation entre bases ou de plan produit un message explicite qui
+nomme l'étape et la base en cause, avec status = "error".
 """
 
 from __future__ import annotations
@@ -13,149 +13,89 @@ from __future__ import annotations
 from typing import Any
 
 from ..llm import LLMError, claude_generate
-from ..tools.catalog_tools import get_path, merge_results, normalize_key
+from .combiner import combine
+from ..sources.registry import get_source
+from ..tools.catalog_tools import DataSourceUnavailable, get_path, merge_results
 
 SYSTEM_PROMPT = """Tu es l'agent de synthèse de DataTalk.
 On te donne la question de l'utilisateur et des données brutes (résultats
-de requêtes SQL et/ou MongoDB). Rédige une réponse claire et concise en
-langage naturel, en français, qui répond directement à la question à
-partir de ces données. Ne mentionne pas les requêtes techniques.
+de requêtes sur une ou plusieurs bases). Rédige une réponse claire et concise en
+langage naturel, DANS LA LANGUE DE LA QUESTION (français par défaut), qui répond
+directement à la question à partir de ces données. Commence par la réponse elle-même
+(valeur, nom, liste), puis éventuellement une courte explication. Recopie les valeurs
+telles qu'elles figurent dans les données : nombres sans séparateur de milliers, avec
+le séparateur décimal de la langue de la question. Ne mentionne pas les requêtes techniques.
 Si des remarques techniques sont fournies, signale brièvement celles qui
 limitent la fiabilité de la réponse (lignes sans correspondance, etc.)."""
 
 
-def _sample_keys(rows: list[dict[str, Any]], key: str, n: int = 3) -> list[str]:
-    keys: list[str] = []
-    for row in rows:
-        value = normalize_key(get_path(row, key))
-        if value is not None and value not in keys:
-            keys.append(value)
-        if len(keys) == n:
-            break
-    return keys
-
-
-def merge(state: dict[str, Any]) -> dict[str, Any]:
-    """Retourne {"rows", "status", "message", "stats"}.
-    status : "ok" | "no_data" | "error" ; message : explication (hors "ok")."""
-    source = state.get("source")
-
-    if state.get("error"):
-        return {"rows": [], "status": "error", "message": state["error"], "stats": None}
-
-    if source == "sql":
-        if state.get("sql_error"):
-            return _failure(f"La requête SQL n'a pas pu être exécutée après {state.get('sql_attempts')} tentative(s) : {state['sql_error']}")
-        rows = state.get("sql_results") or []
-        return _single(rows, "SQLite")
-
-    if source == "mongo":
-        if state.get("mongo_error"):
-            return _failure(f"Le pipeline MongoDB n'a pas pu être exécuté après {state.get('mongo_attempts')} tentative(s) : {state['mongo_error']}")
-        rows = state.get("mongo_results") or []
-        return _single(rows, "MongoDB")
-
-    # --- hybride ---
-    plan = state.get("join_plan")
-    if not plan:
-        return _failure(state.get("join_error") or "Impossible de fusionner : aucune relation SQL ↔ MongoDB n'est disponible.")
-    if state.get("hybrid_error"):
-        return _failure(state["hybrid_error"])
-    if plan.get("decomposed"):
-        return _merge_dependent(state, plan)
-    problems = []
-    if state.get("sql_error"):
-        problems.append(f"requête SQL : {state['sql_error']}")
-    if state.get("mongo_error"):
-        problems.append(f"pipeline MongoDB : {state['mongo_error']}")
-    if problems:
-        note = plan.get("plan_note")
-        hint = (f" La question n'a pas pu être décomposée en deux étapes ({note}) : chaque base a donc reçu la "
-                "question entière.") if note else ""
-        return _failure("La partie hybride a échoué (" + " ; ".join(problems) + ")." + hint)
-
-    sql_rows = state.get("sql_results") or []
-    mongo_rows = state.get("mongo_results") or []
-    if not sql_rows or not mongo_rows:
-        empty = "SQLite" if not sql_rows else "MongoDB"
-        return {"rows": [], "status": "no_data", "stats": None,
-                "message": f"Aucune donnée n'a été trouvée côté {empty} pour cette question."}
-
+def _label(source_id: str) -> str:
     try:
-        merged, stats = merge_results(
-            sql_rows, mongo_rows, plan["sqlite_key"], plan["mongo_key"], plan.get("how", "inner")
-        )
-    except Exception as exc:
-        return _failure(f"Erreur lors de la jointure hybride : {exc}")
-
-    if not merged:
-        return {
-            "rows": [], "status": "no_data", "stats": stats,
-            "message": (
-                f"Les deux sources ont répondu ({len(sql_rows)} ligne(s) SQLite, {len(mongo_rows)} document(s) MongoDB) "
-                f"mais aucune clé ne correspond entre {plan['sqlite_table']}.{plan['sqlite_key']} "
-                f"et {plan['mongo_collection']}.{plan['mongo_key']}. "
-                f"Exemples de clés SQLite : {_sample_keys(sql_rows, plan['sqlite_key'])} ; "
-                f"MongoDB : {_sample_keys(mongo_rows, plan['mongo_key'])}. "
-                "Vérifiez la correspondance, ou les filtres de la question."
-            ),
-        }
-    return {"rows": merged, "status": "ok", "message": None, "stats": stats}
-
-
-_LABELS = {"sql": "SQLite", "mongo": "MongoDB"}
+        source = get_source(source_id)
+        return f"{source.name} ({source.label})"
+    except DataSourceUnavailable:
+        return source_id
 
 
 def _has_key(rows: list[dict[str, Any]], key: str) -> bool:
     return any(get_path(row, key) is not None for row in rows)
 
 
-def _merge_dependent(state: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
-    """Plan hybride en deux étapes : la seconde source a déjà été restreinte aux identifiants de
-    la première. Son résultat EST la réponse (souvent agrégé : par ville, par catégorie...) ;
-    on ne joint en mémoire que si les deux résultats portent la clé commune."""
-    first = plan["first"]
-    second = "mongo" if first == "sql" else "sql"
-    for step, source in ((1, first), (2, second)):
-        if state.get(f"{source}_error"):
-            return _failure(
-                f"Étape {step} ({_LABELS[source]}) en échec après {state.get(f'{source}_attempts')} tentative(s) : "
-                f"{state[f'{source}_error']}"
-            )
-    first_rows = state.get(f"{first}_results") or []
-    if not first_rows or not state.get("hybrid_keys"):
-        return {"rows": [], "status": "no_data", "stats": None, "message": (
-            f"Aucune donnée {_LABELS[first]} ne correspond aux critères de la première étape "
-            f"(« {plan[f'{first}_question']} »)."
-        )}
-    second_rows = state.get(f"{second}_results") or []
-    if not second_rows:
-        return {"rows": [], "status": "no_data", "stats": None, "message": (
-            f"{len(state['hybrid_keys'])} identifiant(s) trouvé(s) côté {_LABELS[first]}, mais aucune donnée "
-            f"{_LABELS[second]} ne correspond pour la suite de la question (« {plan[f'{second}_question']} »)."
-        )}
-
-    sql_rows = state.get("sql_results") or []
-    mongo_rows = state.get("mongo_results") or []
-    if _has_key(sql_rows, plan["sqlite_key"]) and _has_key(mongo_rows, plan["mongo_key"]):
-        try:
-            merged, stats = merge_results(sql_rows, mongo_rows, plan["sqlite_key"], plan["mongo_key"],
-                                          plan.get("how", "inner"))
-        except Exception as exc:
-            return _failure(f"Erreur lors de la jointure hybride : {exc}")
-        if merged:
-            return {"rows": merged, "status": "ok", "message": None, "stats": stats}
-    return {"rows": second_rows, "status": "ok", "message": None, "stats": None}
-
-
 def _failure(message: str) -> dict[str, Any]:
     return {"rows": [], "status": "error", "message": message, "stats": None}
 
 
-def _single(rows: list[dict[str, Any]], label: str) -> dict[str, Any]:
+def merge(state: dict[str, Any]) -> dict[str, Any]:
+    """Retourne {"rows", "status", "message", "stats"}.
+    status : "ok" | "no_data" | "error" ; message : explication (hors "ok")."""
+    if state.get("error"):
+        return _failure(state["error"])
+    plan = state.get("plan")
+    if not plan:
+        return _failure(state.get("join_error") or "Aucun plan d'exécution n'a pu être établi.")
+    specs = plan["steps"]
+    results = state.get("steps") or []
+    multi = len(specs) > 1
+
+    for i, (spec, res) in enumerate(zip(specs, results), start=1):
+        where = f"Étape {i} ({_label(spec['source'])})" if multi else f"La requête sur {_label(spec['source'])}"
+        if res.get("error"):
+            return _failure(f"{where} : échec après {res.get('attempts')} tentative(s) : {res['error']}")
+        if res.get("key_error"):
+            return _failure(f"{where} : {res['key_error']}")
+        if spec.get("out") and not res.get("keys"):
+            return {"rows": [], "status": "no_data", "stats": None, "message": (
+                f"Aucune donnée de {_label(spec['source'])} ne correspond aux critères de l'étape {i} "
+                f"(« {spec['question']} ») : rien à transmettre à l'étape suivante.")}
+    if len(results) < len(specs):
+        return _failure("La chaîne d'étapes s'est arrêtée avant la fin.")
+
+    if plan.get("combine"):                       # réunion des valeurs de plusieurs bases + calcul final
+        return combine(state["question"], plan, results)
+
+    last_spec, last = specs[-1], results[-1]
+    rows = last.get("results") or []
     if not rows:
-        return {"rows": [], "status": "no_data", "stats": None,
-                "message": f"Aucune donnée {label} ne correspond à cette question."}
+        message = (f"Aucune donnée de {_label(last_spec['source'])} ne correspond à cette question."
+                   if not multi else
+                   f"{len(results[-2].get('keys') or [])} identifiant(s) transmis à {_label(last_spec['source'])}, "
+                   f"mais aucune donnée ne correspond pour la suite de la question (« {last_spec['question']} »).")
+        return {"rows": [], "status": "no_data", "stats": None, "message": message}
+
+    if multi:
+        prev_spec, prev = specs[-2], results[-2]
+        prev_rows = prev.get("results") or []
+        left_key, right_key = prev_spec["out"]["key"], last_spec["in"]["key"]
+        # Jointure en mémoire seulement si l'étape précédente apporte d'autres colonnes que la clé
+        if prev_rows and _has_key(prev_rows, left_key) and _has_key(rows, right_key) \
+                and any(len(r) > 1 for r in prev_rows[:5]):
+            try:
+                merged, stats = merge_results(prev_rows, rows, left_key, right_key, "inner",
+                                              right_prefix=f"{last_spec['source']}_")
+            except Exception as exc:
+                return _failure(f"Erreur lors de la jointure entre les deux dernières étapes : {exc}")
+            if merged:
+                return {"rows": merged, "status": "ok", "message": None, "stats": stats}
     return {"rows": rows, "status": "ok", "message": None, "stats": None}
 
 
@@ -164,18 +104,46 @@ def _remarks(stats: dict[str, Any] | None) -> str:
         return ""
     notes = []
     if stats["unmatched_left_rows"]:
-        notes.append(f"{stats['unmatched_left_rows']} ligne(s) SQLite sans correspondance MongoDB")
+        notes.append(f"{stats['unmatched_left_rows']} ligne(s) de l'avant-dernière étape sans correspondance")
     if stats["unmatched_right_rows"]:
-        notes.append(f"{stats['unmatched_right_rows']} document(s) MongoDB sans correspondance SQLite")
+        notes.append(f"{stats['unmatched_right_rows']} ligne(s) de la dernière étape sans correspondance")
     if stats["one_to_many"]:
-        notes.append("relation un-à-plusieurs : une ligne SQLite peut apparaître plusieurs fois")
+        notes.append("relation un-à-plusieurs : une ligne peut apparaître plusieurs fois")
     return "\n\nRemarques techniques : " + " ; ".join(notes) if notes else ""
 
 
+MAX_ROWS_FOR_ANSWER = 50
+MAX_CELL_CHARS = 200          # textes longs (descriptions, avis) coupés : la réponse n'a besoin que des valeurs
+MAX_DATA_CHARS = 12_000       # ~4 000 tokens : tient dans les petites fenêtres et les quotas par requête
+
+
+def _extract(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], bool]:
+    """Extrait des données pour le rédacteur, borné en taille (lignes, longueur des cellules, total)."""
+    def short(v: Any) -> Any:
+        return v[:MAX_CELL_CHARS] + "…" if isinstance(v, str) and len(v) > MAX_CELL_CHARS else v
+    out, size, cut = [], 0, False
+    for row in rows[:MAX_ROWS_FOR_ANSWER]:
+        item = {k: short(v) for k, v in row.items()}
+        size += len(str(item))
+        if out and size > MAX_DATA_CHARS:
+            break
+        out.append(item)
+        cut = cut or any(isinstance(v, str) and len(v) > MAX_CELL_CHARS for v in row.values())
+    return out, cut
+
+
 def write_answer(question: str, rows: list[dict[str, Any]], stats: dict[str, Any] | None = None) -> str:
-    prompt = f"Question: {question}\n\nDonnées (extrait, max 50 lignes sur {len(rows)}): {rows[:50]}{_remarks(stats)}"
+    extract, cut = _extract(rows)
+    note = " (textes longs abrégés)" if cut else ""
+    prompt = (f"Question: {question}\n\nDonnées (extrait de {len(extract)} lignes sur {len(rows)}{note}): "
+              f"{extract}{_remarks(stats)}")
     try:
-        return claude_generate(prompt, system=SYSTEM_PROMPT, max_tokens=800)
+        text = claude_generate(prompt, system=SYSTEM_PROMPT, max_tokens=800).strip()
+        if text:
+            return text
+        # réponse vide (défaut trouvé par l'évaluation, ex. face à une injection de consignes) : on ne laisse
+        # jamais l'utilisateur sans explication
+        return f"{len(rows)} résultat(s) trouvé(s) ; la réponse rédigée est vide, voir les données ci-dessous."
     except LLMError as exc:
         # Les données existent : on les renvoie même si la rédaction est impossible.
         return f"{len(rows)} résultat(s) trouvé(s). La rédaction automatique de la réponse est indisponible ({exc})."
@@ -196,4 +164,5 @@ def result_merger_node(state: dict[str, Any]) -> dict[str, Any]:
         "status": outcome["status"],
         "error": error,
         "join_stats": outcome["stats"],
+        "combine_trace": outcome.get("trace"),
     }

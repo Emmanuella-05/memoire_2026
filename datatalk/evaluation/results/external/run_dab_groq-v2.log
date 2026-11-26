@@ -1,0 +1,90 @@
+[05/11 10:02:16] === DAB mode humain avec openai/gpt-oss-120b (Groq, gratuit) : 31 questions
+[05/11 10:02:16] Passage 1 : reprise à 0/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_100216/data)
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · ok · 11.02 s
+   query2   HTTP 200 · ok · 78.86 s
+   query3   HTTP 503 · ? · 21.86 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 503 · ? · 0.58 s
+   query2   HTTP 503 · ? · 0.58 s
+ARRÊT DU PASSAGE : 3 pannes du LLM de suite (quota du jour probablement épuisé) : Service LLM indisponible : Groq a répondu HTTP 429 : limite d'utilisation atteinte (offre gratuite : attendez ou changez de modèle).
+[05/11 10:04:15] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_100216/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 10:04:23] Après le passage 1 : 2/31
+[05/11 10:04:23] Quota du jour épuisé ou panne : nouvelle tentative dans 120 min
+[05/11 12:04:24] Passage 2 : reprise à 2/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_120424/data)
+Reprise : 2 réponses déjà obtenues.
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query3   HTTP 200 · ok · 10.62 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · no_data · 36.06 s
+   query2   HTTP 503 · ? · 20.33 s
+   query3   HTTP 503 · ? · 0.61 s
+   query4   HTTP 503 · ? · 0.58 s
+ARRÊT DU PASSAGE : 3 pannes du LLM de suite (quota du jour probablement épuisé) : Service LLM indisponible : Groq a répondu HTTP 429 : limite d'utilisation atteinte (offre gratuite : attendez ou changez de modèle).
+[05/11 12:05:36] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_120424/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 12:05:44] Après le passage 2 : 4/31
+[05/11 12:05:44] Quota du jour épuisé ou panne : nouvelle tentative dans 120 min
+[05/11 14:05:44] Passage 3 : reprise à 4/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_140544/data)
+Reprise : 4 réponses déjà obtenues.
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query2   HTTP 200 · no_data · 8.44 s
+   query3   HTTP 503 · ? · 58.01 s
+   query4   HTTP 503 · ? · 0.6 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 503 · ? · 0.58 s
+ARRÊT DU PASSAGE : 3 pannes du LLM de suite (quota du jour probablement épuisé) : Service LLM indisponible : Groq a répondu HTTP 429 : limite d'utilisation atteinte (offre gratuite : attendez ou changez de modèle).
+[05/11 14:07:05] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_140544/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 14:07:13] Après le passage 3 : 5/31
+[05/11 14:07:13] Quota du jour épuisé ou panne : nouvelle tentative dans 120 min
+[05/11 16:07:13] Passage 4 : reprise à 5/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_160713/data)
+Reprise : 5 réponses déjà obtenues.
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query3   HTTP 200 · error · 25.5 s
+   query4   HTTP 503 · ? · 43.28 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 503 · ? · 11.02 s
+   query2   HTTP 503 · ? · 0.63 s
+ARRÊT DU PASSAGE : 3 pannes du LLM de suite (quota du jour probablement épuisé) : Service LLM indisponible : Groq a répondu HTTP 429 : limite d'utilisation atteinte (offre gratuite : attendez ou changez de modèle).
+[05/11 16:08:47] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_160713/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 16:08:59] Après le passage 4 : 6/31
+[05/11 16:08:59] Quota du jour épuisé ou panne : nouvelle tentative dans 120 min
+[06/11 04:30:07] Passage 5 : reprise à 6/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261106_043007/data)
+Reprise : 6 réponses déjà obtenues.
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query4   HTTP 200 · ok · 14.97 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · ok · 26.1 s
+   query2   HTTP 200 · error · 96.11 s
+   query3   HTTP 200 · ok · 104.71 s
+   query4   HTTP 200 · ok · 38.89 s
+== civic_unstructured [humain] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · ok · 18.25 s
+   query2   HTTP 200 · error · 11.44 s
+   query3   HTTP 200 · error · 1.37 s
+   query4   HTTP 200 · error · 7.37 s
+   query5   HTTP 200 · error · 11.43 s
+   query6   HTTP 200 · error · 1.16 s
+   query7   HTTP 200 · error · 1.36 s
+   query8   HTTP 200 · error · 5.09 s
+   query9   HTTP 200 · error · 11.45 s
+   query10  HTTP 200 · error · 2.33 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 2.02 s
+   query2   HTTP 200 · error · 1.93 s
+   query3   HTTP 200 · error · 4.97 s
+   query4   HTTP 200 · error · 7.65 s
+   query5   HTTP 200 · error · 100.82 s
+   query6   HTTP 200 · ok · 73.9 s
+   query7   HTTP 200 · error · 8.08 s
+   query8   HTTP 200 · error · 8.04 s
+   query9   HTTP 200 · error · 4.49 s
+   query10  HTTP 200 · error · 1.36 s
+[06/11 04:39:56] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261106_043007/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[06/11 04:40:09] Après le passage 5 : 31/31
+[06/11 04:40:09] Terminé : 31/31
+[06/11 04:40:09] === Fin : 31/31

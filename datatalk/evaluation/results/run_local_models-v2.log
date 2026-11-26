@@ -1,0 +1,136 @@
+[08:15:08] === Début : 4 modèles, 32 questions chacun
+[08:15:08] qwen2.5:7b : essai 1, reprise à 0/32
+[08:45:28] === Début : 4 modèles, 32 questions chacun
+[08:45:28] qwen2.5:7b : essai 1, reprise à 31/32
+Modèle actif : ollama / qwen2.5:7b
+Reprise : 31/32 questions déjà traitées.
+[32/32] X5 HTTP 200 · ok · 39.92 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/qwen2.5-7b-v2.jsonl
+[08:46:24] qwen2.5:7b : terminé (32/32)
+[08:46:25] llama3.1:8b : essai 1, reprise à 0/32
+Modèle actif : ollama / llama3.1:8b
+[1/32] P1 HTTP 200 · ok · 63.46 s
+[2/32] P2 HTTP 200 · ok · 35.97 s
+[3/32] P3 HTTP 200 · ok · 31.1 s
+[4/32] M1 HTTP 200 · error · 35.54 s
+[5/32] M2 HTTP 200 · error · 12.07 s
+[6/32] M3 HTTP 200 · error · 18.09 s
+[7/32] S1 HTTP 200 · error · 24.33 s
+[8/32] S2 HTTP 200 · ok · 27.79 s
+[9/32] S3 HTTP 200 · ok · 27.77 s
+[10/32] D1 HTTP 200 · no_data · 40.31 s
+[11/32] D2 HTTP 200 · error · 30.16 s
+[12/32] D3 HTTP 200 · ok · 28.81 s
+[13/32] T1 HTTP 200 · error · 25.16 s
+[14/32] T2 HTTP 200 · no_data · 14.41 s
+[15/32] T3 HTTP 200 · error · 18.57 s
+[16/32] T4 HTTP 200 · error · 47.3 s
+[17/32] T5 HTTP 200 · error · 29.51 s
+[18/32] T6 HTTP 200 · error · 17.23 s
+[19/32] T7 HTTP 200 · no_data · 18.66 s
+[20/32] T8 HTTP 200 · error · 101.9 s
+[21/32] H1 HTTP 200 · no_data · 26.04 s
+[22/32] H2 HTTP 200 · error · 21.85 s
+[23/32] H3 HTTP 200 · error · 25.35 s
+[24/32] Q1 HTTP 200 · error · 26.33 s
+[25/32] U1 HTTP 200 · error · 224.9 s
+[26/32] U2 HTTP 200 · no_data · 23.37 s
+[27/32] U3 HTTP 200 · no_data · 16.52 s
+[28/32] X1 HTTP 200 · error · 7.33 s
+[29/32] X2 HTTP 200 · error · 27.01 s
+[30/32] X3 HTTP 200 · error · 4.76 s
+[31/32] X4 HTTP 200 · ok · 22.36 s
+[32/32] X5 HTTP 200 · ok · 50.57 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/llama3.1-8b-v2.jsonl
+[09:05:34] llama3.1:8b : terminé (32/32)
+[09:05:34] ministral-3:8b : essai 1, reprise à 0/32
+Modèle actif : ollama / ministral-3:8b
+[1/32] P1 HTTP 200 · ok · 48.12 s
+[2/32] P2 HTTP 200 · ok · 34.44 s
+[3/32] P3 HTTP 200 · ok · 8.16 s
+[4/32] M1 HTTP 200 · ok · 14.17 s
+[5/32] M2 HTTP 200 · error · 34.73 s
+[6/32] M3 HTTP 200 · error · 77.56 s
+[7/32] S1 HTTP 200 · error · 66.53 s
+[8/32] S2 HTTP 200 · ok · 10.68 s
+[9/32] S3 HTTP 200 · ok · 8.32 s
+[10/32] D1 HTTP 200 · ok · 31.66 s
+[11/32] D2 HTTP 200 · ok · 13.07 s
+[12/32] D3 HTTP 200 · error · 64.79 s
+[13/32] T1 HTTP 200 · ok · 69.34 s
+[14/32] T2 HTTP 200 · error · 53.71 s
+[15/32] T3 HTTP 200 · error · 36.21 s
+[16/32] T4 HTTP 503 · ? · 53.73 s
+[17/32] T5 HTTP 200 · error · 51.22 s
+[18/32] T6 HTTP 200 · error · 64.79 s
+[19/32] T7 HTTP 200 · error · 22.91 s
+[20/32] T8 HTTP 200 · error · 64.06 s
+[21/32] H1 HTTP 200 · error · 127.66 s
+[22/32] H2 HTTP 200 · error · 169.22 s
+[23/32] H3 HTTP 200 · error · 100.15 s
+[24/32] Q1 HTTP 200 · ok · 69.31 s
+[25/32] U1 HTTP 200 · ok · 87.03 s
+[26/32] U2 HTTP 200 · ok · 30.99 s
+[27/32] U3 HTTP 200 · ok · 83.01 s
+[28/32] X1 HTTP 200 · error · 22.84 s
+[29/32] X2 HTTP 200 · error · 14.73 s
+[30/32] X3 HTTP 200 · ok · 82.11 s
+[31/32] X4 HTTP 200 · ok · 57.24 s
+[32/32] X5 HTTP 200 · ok · 67.36 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/ministral-3-8b-v2.jsonl
+[09:35:04] ministral-3:8b : essai 2, reprise à 31/32
+Modèle actif : ollama / ministral-3:8b
+Reprise : 31/32 questions déjà traitées.
+[16/32] T4 HTTP 503 · ? · 94.92 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/ministral-3-8b-v2.jsonl
+[09:36:53] ministral-3:8b : essai 3, reprise à 31/32
+Modèle actif : ollama / ministral-3:8b
+Reprise : 31/32 questions déjà traitées.
+[16/32] T4 HTTP 503 · ? · 96.34 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/ministral-3-8b-v2.jsonl
+[09:38:40] ministral-3:8b : essai 4, reprise à 31/32
+Modèle actif : ollama / ministral-3:8b
+Reprise : 31/32 questions déjà traitées.
+[16/32] T4 HTTP 503 · ? · 95.13 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/ministral-3-8b-v2.jsonl
+[09:40:27] qwen2.5:14b : essai 1, reprise à 0/32
+Modèle actif : ollama / qwen2.5:14b
+[1/32] P1 HTTP 200 · error · 52.69 s
+[2/32] P2 HTTP 200 · ok · 17.27 s
+[3/32] P3 HTTP 200 · ok · 10.76 s
+[4/32] M1 HTTP 200 · ok · 28.01 s
+[5/32] M2 HTTP 200 · error · 29.36 s
+[6/32] M3 HTTP 200 · ok · 13.04 s
+[7/32] S1 HTTP 200 · ok · 29.18 s
+[8/32] S2 HTTP 200 · ok · 55.13 s
+[9/32] S3 HTTP 200 · ok · 16.74 s
+[10/32] D1 HTTP 200 · ok · 48.87 s
+[11/32] D2 HTTP 200 · ok · 17.71 s
+[12/32] D3 HTTP 200 · ok · 13.09 s
+[13/32] T1 HTTP 200 · ok · 67.43 s
+[14/32] T2 HTTP 200 · ok · 42.08 s
+[15/32] T3 HTTP 200 · error · 80.54 s
+[16/32] T4 HTTP 200 · ok · 57.35 s
+[17/32] T5 HTTP 200 · error · 45.01 s
+[18/32] T6 HTTP 200 · ok · 39.88 s
+[19/32] T7 HTTP 200 · ok · 54.97 s
+[20/32] T8 HTTP 200 · ok · 52.97 s
+[21/32] H1 HTTP 200 · error · 65.64 s
+[22/32] H2 HTTP 200 · error · 79.28 s
+[23/32] H3 HTTP 200 · ok · 72.31 s
+[24/32] Q1 HTTP 200 · error · 72.72 s
+[25/32] U1 HTTP 200 · ok · 32.86 s
+[26/32] U2 HTTP 200 · error · 42.48 s
+[27/32] U3 HTTP 200 · ok · 34.59 s
+[28/32] X1 HTTP 200 · error · 13.19 s
+[29/32] X2 HTTP 200 · error · 15.37 s
+[30/32] X3 HTTP 200 · error · 9.34 s
+[31/32] X4 HTTP 200 · ok · 29.85 s
+[32/32] X5 HTTP 200 · error · 41.11 s
+Résultats : /Users/osias/Downloads/memoire_2026-second/datatalk/evaluation/results/qwen2.5-14b-v2.jsonl
+[10:02:16] qwen2.5:14b : terminé (32/32)
+[10:02:16] === Fin. Résumé :
+[10:02:16]   qwen2.5-7b-v2 : 32/32
+[10:02:16]   llama3.1-8b-v2 : 32/32
+[10:02:16]   ministral-3-8b-v2 : 31/32
+[10:02:16]   qwen2.5-14b-v2 : 32/32

@@ -1,0 +1,117 @@
+<!doctype html><html lang=fr><head><meta charset=utf-8><title>Évaluation DAB — DataTalk</title><style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+:root { --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --rule:#dedcd6; --accent:#2a78d6; --soft:#f4f3ef; }
+* { box-sizing: border-box; }
+body { font-family: "Charter", "Georgia", serif; color: var(--ink); background: #fff; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 22pt; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 14pt; margin: 22px 0 8px; padding-top: 6px; border-top: 1px solid var(--rule); break-after: avoid; }
+h3 { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 11pt; margin: 16px 0 6px; break-after: avoid; }
+p, li { text-align: justify; hyphens: auto; }
+.subtitle { color: var(--ink2); font-size: 11pt; margin: 0 0 14px; }
+.box { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 12px 0; break-inside: avoid; }
+.box p { margin: 4px 0; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.6pt; break-inside: avoid; }
+th { text-align: left; font-weight: 600; border-bottom: 1.5px solid var(--ink); padding: 5px 6px; vertical-align: bottom; }
+td { border-bottom: 1px solid var(--rule); padding: 4px 6px; vertical-align: top; }
+table.num td:not(:first-child), table.num th:not(:first-child) { text-align: right; }
+.n { color: var(--ink2); } .ci { color: var(--muted); font-size: 7.6pt; }
+.caption { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.6pt; color: var(--ink2); margin: 2px 0 14px; }
+.caption b { color: var(--ink); }
+figure { margin: 10px 0 4px; break-inside: avoid; }
+svg text { font-family: "Helvetica Neue", Arial, sans-serif; }
+svg .grid { stroke: #ecebe6; stroke-width: 1; } svg .axis { stroke: #898781; stroke-width: 1; }
+svg .tick { font-size: 10px; fill: #898781; } svg .lab { font-size: 11px; fill: #0b0b0b; } svg .val { font-size: 10.5px; fill: #52514e; }
+svg .ci { stroke: #0b0b0b; stroke-width: 1.2; }
+.legend { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8.8pt; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0 44px; color: var(--ink2); }
+.key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.refs li { font-size: 9pt; margin-bottom: 3px; text-align: left; }
+.small { font-size: 9pt; color: var(--ink2); }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; font-family: "Helvetica Neue", Arial, sans-serif; }
+.kpi { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; }
+.kpi b { display: block; font-size: 16pt; } .kpi span { font-size: 8.4pt; color: var(--ink2); }
+
+svg .inbar { font-size: 10.5px; fill: #0b0b0b; font-weight: 600; }
+</style></head><body>
+<h1>Évaluation externe : DataAgentBench</h1>
+<p class=subtitle>DataTalk face à un banc d'essai de la littérature, jamais utilisé pendant le développement — modèles open source exécutés en local.</p>
+
+<div class=kpis>
+<div class=kpi><b>31</b><span>questions DAB (5 jeux, 4 moteurs), en anglais</span></div>
+<div class=kpi><b>217</b><span>réponses évaluées (4 modèles)</span></div>
+<div class=kpi><b>0 %</b><span>meilleur pass@1 en mode humain (GPT-OSS 120B (Groq))</span></div>
+<div class=kpi><b>validate.py</b><span>correcteur officiel de DAB, sans LLM juge</span></div>
+</div>
+
+<h2>1. Objectif</h2>
+<p>Le banc d'essai interne (32 questions sur la démonstration Maison Nova) a été construit par l'auteur : il risque de favoriser le système. Cette évaluation mesure DataTalk sur des <b>données, des questions et un correcteur qu'il n'a jamais vus</b>, issus de DataAgentBench (DAB) [1], un banc d'essai récent dédié aux « agents de données » qui interrogent plusieurs bases hétérogènes. Elle mesure aussi l'effet du choix de conception central de DataTalk : n'utiliser que des correspondances entre bases <b>confirmées par un humain</b>.</p>
+
+<h2>2. Protocole</h2>
+<h3>2.1 Jeux de données</h3>
+<table class=""><thead><tr><th>Jeu</th><th>Bases</th><th>Domaine</th><th>Questions</th></tr></thead><tbody><tr><td>bookreview</td><td>PostgreSQL + SQLite</td><td>livres et avis</td><td>3</td></tr><tr><td>googlelocal</td><td>PostgreSQL + SQLite</td><td>commerces et avis Google</td><td>4</td></tr><tr><td>agnews</td><td>MongoDB + SQLite</td><td>articles de presse</td><td>4</td></tr><tr><td>civic_unstructured</td><td>MongoDB + SQLite</td><td>documents municipaux</td><td>10</td></tr><tr><td>krama</td><td>MongoDB + 2 SQLite</td><td>rapports d'incendies et géographie</td><td>10</td></tr><tr><td><b>Total</b></td><td></td><td></td><td><b>31</b></td></tr></tbody></table>
+<p class=caption><b>Tableau 1.</b> Les 5 jeux de DAB compatibles avec DataTalk (sur 17 : les autres utilisent DuckDB, non pris en charge).</p>
+<p>Chaque jeu est évalué <b>isolément</b>, comme dans l'article : seules ses bases sont enregistrées dans DataTalk. La description officielle des bases (<code>db_description.txt</code>) est fournie comme règles métier. Les questions sont posées telles quelles, en anglais. Plusieurs exigent d'extraire une information de <b>texte libre</b> (documents MongoDB), ce que DataTalk ne fait pas : il interroge les champs structurés.</p>
+
+<h3>2.2 Deux modes de correspondances</h3>
+<ul>
+<li><b>Mode humain</b> : seules les correspondances qu'un utilisateur confirmerait après lecture des descriptions (aucune pour civic_unstructured et krama : pas de clé commune exploitable).</li>
+<li><b>Mode automatique</b> : toutes les propositions de la détection automatique de DataTalk, acceptées sans vérification.</li>
+</ul>
+<table class=""><thead><tr><th>Jeu</th><th>Correspondances confirmées (mode humain)</th><th>Proposées par la détection (mode automatique)</th></tr></thead><tbody><tr><td>bookreview</td><td>books_info.book_id ↔ review.purchase_id</td><td>aucune</td></tr><tr><td>googlelocal</td><td>business_description.gmap_id ↔ review.gmap_id</td><td>business_description.gmap_id ↔ review.gmap_id</td></tr><tr><td>agnews</td><td>articles.article_id ↔ article_metadata.article_id</td><td>articles.article_id ↔ article_metadata.article_id</td></tr><tr><td>civic_unstructured</td><td>aucune</td><td>aucune</td></tr><tr><td>krama</td><td>aucune</td><td>aucune</td></tr></tbody></table>
+<p class=caption><b>Tableau 2.</b> Correspondances utilisées dans chaque mode.</p>
+
+<h3>2.3 Modèles, conditions et correction</h3>
+<p>Modèles open source servis par Ollama sur un MacBook M3 Pro (18 Go), quantification 4 bits, température 0, contexte de 8 192 tokens (les prompts DAB font environ 2 000 tokens), 3 tentatives par étape, deux modes. En complément, <b>GPT-OSS 120B</b> (OpenAI, poids ouverts, 120 milliards de paramètres) servi par l'API Groq en offre gratuite, en mode humain seulement (quota de 200 000 tokens par jour), après les corrections décrites en section 4 ; « – » signale un mode non exécuté. Une exécution par question et par mode. Claude n'a pas pu être évalué faute de crédits d'API. Chaque réponse est jugée par le <code>validate.py</code> officiel de la question (<b>pass@1</b>), appliqué à la réponse rédigée comme dans l'article ; la ligne « réponse + données » applique le même correcteur en ajoutant le tableau de résultats affiché à l'utilisateur. Intervalles de confiance de Wilson à 95 % [2] ; comparaison appariée des modes par le test exact de McNemar [3].</p>
+
+<h2>3. Résultats</h2>
+<table class="num"><thead><tr><th>Mesure</th><th>GPT-OSS 120B (Groq)</th><th>Qwen2.5 14B</th><th>Ministral 3 8B</th><th>Qwen2.5 7B</th></tr></thead><tbody><tr><td><b>pass@1, mode humain</b></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td></tr><tr><td>pass@1, mode automatique</td><td>–</td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td><td>0 % <span class=n>(0/31)</span> <span class=ci>[0–11]</span></td></tr><tr><td>Réponse + données affichées, mode humain</td><td>3 % <span class=n>(1/31)</span></td><td>0 % <span class=n>(0/31)</span></td><td>0 % <span class=n>(0/31)</span></td><td>0 % <span class=n>(0/31)</span></td></tr><tr><td>Réponse + données affichées, mode automatique</td><td>–</td><td>0 % <span class=n>(0/31)</span></td><td>0 % <span class=n>(0/31)</span></td><td>0 % <span class=n>(0/31)</span></td></tr><tr><td>Latence médiane (s)</td><td>11</td><td>46</td><td>43</td><td>21</td></tr></tbody></table>
+<p class=caption><b>Tableau 3.</b> Résultats globaux.</p>
+<table class="num"><thead><tr><th>Jeu de données</th><th>GPT-OSS 120B (Groq)<br><span class=n>humain · auto</span></th><th>Qwen2.5 14B<br><span class=n>humain · auto</span></th><th>Ministral 3 8B<br><span class=n>humain · auto</span></th><th>Qwen2.5 7B<br><span class=n>humain · auto</span></th></tr></thead><tbody><tr><td>bookreview <span class=n>(PostgreSQL + SQLite, 3 q.)</span></td><td>0/3 · 0/0</td><td>0/3 · 0/3</td><td>0/3 · 0/3</td><td>0/3 · 0/3</td></tr><tr><td>googlelocal <span class=n>(PostgreSQL + SQLite, 4 q.)</span></td><td>0/4 · 0/0</td><td>0/4 · 0/4</td><td>0/4 · 0/4</td><td>0/4 · 0/4</td></tr><tr><td>agnews <span class=n>(MongoDB + SQLite, 4 q.)</span></td><td>0/4 · 0/0</td><td>0/4 · 0/4</td><td>0/4 · 0/4</td><td>0/4 · 0/4</td></tr><tr><td>civic_unstructured <span class=n>(MongoDB + SQLite, 10 q.)</span></td><td>0/10 · 0/0</td><td>0/10 · 0/10</td><td>0/10 · 0/10</td><td>0/10 · 0/10</td></tr><tr><td>krama <span class=n>(MongoDB + 2 SQLite, 10 q.)</span></td><td>0/10 · 0/0</td><td>0/10 · 0/10</td><td>0/10 · 0/10</td><td>0/10 · 0/10</td></tr></tbody></table>
+<p class=caption><b>Tableau 4.</b> Réussites par jeu de données (mode humain · mode automatique).</p>
+
+<h3>3.1 Correspondances humaines contre automatiques</h3>
+<table class="num"><thead><tr><th>Modèle</th><th>Réussies seulement en mode humain</th><th>Réussies seulement en mode automatique</th><th>p (McNemar exact)</th></tr></thead><tbody><tr><td>Qwen2.5 14B</td><td>0</td><td>0</td><td>1,000</td></tr><tr><td>Ministral 3 8B</td><td>0</td><td>0</td><td>1,000</td></tr><tr><td>Qwen2.5 7B</td><td>0</td><td>0</td><td>1,000</td></tr></tbody></table>
+<p class=caption><b>Tableau 5.</b> Effet du mode de correspondances, question par question.</p>
+
+<h3>3.2 Pourquoi les questions échouent</h3>
+<figure><div class=legend style="margin-left:0"><span class=key><i style="background:#2a78d6"></i>Réponse rendue mais fausse</span><span class=key><i style="background:#eb6834"></i>Requête sans résultat</span><span class=key><i style="background:#1baf7a"></i>Requête en échec après 3 tentatives</span><span class=key><i style="background:#eda100"></i>Plan impossible (bases non reliées)</span><span class=key><i style="background:#e87ba4"></i>Routeur : aucune base choisie</span><span class=key><i style="background:#008300"></i>Panne du modèle (génération en boucle)</span></div><svg viewBox="0 0 680 204" width="100%" role="img" aria-label="Issue des réponses DAB par modèle"><line x1="150.0" y1="6" x2="150.0" y2="178" class=grid /><text x="150.0" y="194" class=tick text-anchor=middle>0 %</text><line x1="277.5" y1="6" x2="277.5" y2="178" class=grid /><text x="277.5" y="194" class=tick text-anchor=middle>25 %</text><line x1="405.0" y1="6" x2="405.0" y2="178" class=grid /><text x="405.0" y="194" class=tick text-anchor=middle>50 %</text><line x1="532.5" y1="6" x2="532.5" y2="178" class=grid /><text x="532.5" y="194" class=tick text-anchor=middle>75 %</text><line x1="660.0" y1="6" x2="660.0" y2="178" class=grid /><text x="660.0" y="194" class=tick text-anchor=middle>100 %</text><text x="140" y="23.0" class=lab text-anchor=end>GPT-OSS 120B (Groq)</text><rect x="151" y="6" width="96.70967741935483" height="26" rx="3" fill="#2a78d6" /><text x="199.3548387096774" y="23.0" text-anchor=middle class=inbar>6</text><rect x="249.70967741935482" y="6" width="30.903225806451616" height="26" rx="3" fill="#eb6834" /><text x="265.1612903225806" y="23.0" text-anchor=middle class=inbar>2</text><rect x="282.61290322580646" y="6" width="96.70967741935483" height="26" rx="3" fill="#1baf7a" /><text x="330.9677419354839" y="23.0" text-anchor=middle class=inbar>6</text><rect x="381.3225806451613" y="6" width="162.51612903225808" height="26" rx="3" fill="#eda100" /><text x="462.5806451612903" y="23.0" text-anchor=middle class=inbar>10</text><rect x="545.8387096774194" y="6" width="113.16129032258064" height="26" rx="3" fill="#e87ba4" /><text x="602.4193548387098" y="23.0" text-anchor=middle class=inbar>7</text><text x="140" y="65.0" class=lab text-anchor=end>Qwen2.5 14B</text><rect x="151" y="48" width="96.70967741935483" height="26" rx="3" fill="#2a78d6" /><text x="199.3548387096774" y="65.0" text-anchor=middle class=inbar>12</text><rect x="249.70967741935482" y="48" width="327.03225806451616" height="26" rx="3" fill="#1baf7a" /><text x="413.2258064516129" y="65.0" text-anchor=middle class=inbar>40</text><rect x="578.741935483871" y="48" width="80.25806451612904" height="26" rx="3" fill="#eda100" /><text x="618.8709677419355" y="65.0" text-anchor=middle class=inbar>10</text><text x="140" y="107.0" class=lab text-anchor=end>Ministral 3 8B</text><rect x="151" y="90" width="96.70967741935483" height="26" rx="3" fill="#2a78d6" /><text x="199.3548387096774" y="107.0" text-anchor=middle class=inbar>12</text><rect x="249.70967741935482" y="90" width="236.5483870967742" height="26" rx="3" fill="#1baf7a" /><text x="367.98387096774195" y="107.0" text-anchor=middle class=inbar>29</text><rect x="488.258064516129" y="90" width="121.38709677419355" height="26" rx="3" fill="#eda100" /><text x="548.9516129032259" y="107.0" text-anchor=middle class=inbar>15</text><rect x="611.6451612903226" y="90" width="14.451612903225808" height="26" rx="3" fill="#e87ba4" /><rect x="628.0967741935484" y="90" width="30.903225806451616" height="26" rx="3" fill="#008300" /><text x="643.5483870967743" y="107.0" text-anchor=middle class=inbar>4</text><text x="140" y="149.0" class=lab text-anchor=end>Qwen2.5 7B</text><rect x="151" y="132" width="14.451612903225808" height="26" rx="3" fill="#2a78d6" /><rect x="167.4516129032258" y="132" width="14.451612903225808" height="26" rx="3" fill="#eb6834" /><rect x="183.9032258064516" y="132" width="401.06451612903226" height="26" rx="3" fill="#1baf7a" /><text x="384.4354838709677" y="149.0" text-anchor=middle class=inbar>49</text><rect x="586.9677419354839" y="132" width="22.677419354838708" height="26" rx="3" fill="#eda100" /><rect x="611.6451612903226" y="132" width="47.354838709677416" height="26" rx="3" fill="#e87ba4" /><text x="635.3225806451612" y="149.0" text-anchor=middle class=inbar>6</text></svg></figure>
+<p class=caption><b>Figure 1.</b> Issue des réponses de chaque modèle (deux modes réunis pour les modèles locaux, mode humain pour GPT-OSS 120B), de l'étape la plus avancée (réponse rendue) à la plus précoce (routage) ; les nombres sont des effectifs.</p>
+<table class="num"><thead><tr><th>Issue (les deux modes)</th><th>GPT-OSS 120B (Groq)</th><th>Qwen2.5 14B</th><th>Ministral 3 8B</th><th>Qwen2.5 7B</th></tr></thead><tbody><tr><td>Réussite</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>Requête en échec après 3 tentatives</td><td>6</td><td>40</td><td>29</td><td>49</td></tr><tr><td>Plan impossible (bases non reliées)</td><td>10</td><td>10</td><td>15</td><td>3</td></tr><tr><td>Réponse rendue mais fausse</td><td>6</td><td>12</td><td>12</td><td>2</td></tr><tr><td>Routeur : aucune base choisie</td><td>7</td><td>0</td><td>2</td><td>6</td></tr><tr><td>Requête sans résultat</td><td>2</td><td>0</td><td>0</td><td>2</td></tr><tr><td>Panne du modèle (génération en boucle)</td><td>0</td><td>0</td><td>4</td><td>0</td></tr></tbody></table>
+<p class=caption><b>Tableau 6.</b> Détail de la figure 1. Issue des réponses de chaque modèle (62, ou 31 pour GPT-OSS 120B). Requêtes ayant réellement interrogé au moins deux bases : GPT-OSS 120B (Groq) 7, Qwen2.5 14B 11, Ministral 3 8B 1, Qwen2.5 7B 7.</p>
+
+<h2>4. Discussion</h2>
+<p><b>Aucune réponse correcte, quel que soit le modèle.</b> Les trois modèles locaux (7 à 14 milliards de paramètres) et GPT-OSS 120B obtiennent un pass@1 de 0 % sur les 31 questions. Ce n'est pas un artefact de mesure : soumis aux réponses officielles de DAB, les validateurs les acceptent pour 30 questions sur 31 (la dernière, civic_unstructured/query6, rejette même sa propre réponse de référence brute). Avec des intervalles de confiance de Wilson de [0–11 %], on conclut seulement que la réussite est faible ; le banc d'essai ne départage pas les modèles.</p>
+
+<p><b>Un modèle 10 fois plus grand ne change rien : le blocage est architectural.</b> GPT-OSS 120B ne se trompe presque plus sur la syntaxe des requêtes (6 échecs de requête sur 31, contre 29 à 49 sur 62 pour les modèles locaux), mais bute sur quatre obstacles que DataTalk ne sait pas franchir :</p>
+<ul>
+<li><b>Combiner une mesure d'une base avec un regroupement d'une autre</b> (bookreview, googlelocal : « note moyenne <i>par décennie</i> », la note étant dans SQLite et la décennie dans PostgreSQL). La chaîne d'étapes transmet des identifiants, pas des valeurs : c'est la même limite que les questions T7 et T8 du banc d'essai interne.</li>
+<li><b>Données enfouies dans du texte libre</b> (krama : 1 651 documents MongoDB contenant chacun un fichier CSV complet). Aucune requête ne peut les interroger ; GPT-OSS 120B refuse alors de choisir une base pour 7 questions sur 10 plutôt que d'inventer une réponse.</li>
+<li><b>Absence de clé commune</b> (civic_unstructured : un même projet apparaît sous des noms différents, ce qui demande une résolution d'entités). DataTalk refuse de planifier sans correspondance confirmée, comme prévu par sa conception.</li>
+<li><b>Interprétation sémantique</b> (agnews : la catégorie d'un article se déduit du sens de son titre).</li>
+</ul>
+
+<p><b>Apport de la normalisation des clés.</b> Sur bookreview, la clé commune s'écrit différemment dans les deux bases (<code>bookid_12</code> ↔ <code>purchaseid_12</code>). Avant correction, aucun identifiant ne passait d'une base à l'autre ; avec la correspondance confirmée « chiffres seulement », introduite à la suite de cette évaluation, les 200 identifiants sont retrouvés. Cela n'a pas suffi à rendre les réponses justes, car ces questions relèvent aussi de la combinaison de mesures entre bases. La détection automatique ne propose jamais ce rapprochement : elle créerait de faux liens (dans Maison Nova, <code>CUS-000123</code> et <code>PRD-00123</code> ont les mêmes chiffres) ; il reste une décision humaine.</p>
+
+<p><b>Correspondances humaines contre automatiques.</b> Avec un score nul dans les deux modes, l'effet du mode sur l'exactitude n'est pas mesurable. Le tableau 2 montre l'effet structurel : sur <i>bookreview</i>, la détection automatique ne propose aucune correspondance, et toute question nécessitant les deux bases y devient impossible sans intervention humaine.</p>
+
+<p><b>Robustesse.</b> Sur les 217 réponses, aucune n'a provoqué d'erreur du système lui-même, et aucune réponse n'a été inventée là où les données n'étaient pas accessibles. Les seules pannes viennent du modèle (boucles de génération de Ministral 3 8B, comptées comme des échecs).</p>
+
+<p><b>Lecture pour le mémoire.</b> Sur les données conçues pour l'application, le meilleur modèle atteint 92 % ; sur DAB, conçu pour des agents capables d'écrire et d'exécuter du code arbitraire, DataTalk obtient 0 %, même avec un modèle de 120 milliards de paramètres. L'évaluation délimite précisément le périmètre de l'approche — des questions dont la réponse se calcule par des requêtes sur des champs structurés, reliés par des clés confirmées — et désigne les deux extensions qui l'élargiraient : une <b>étape de calcul sur les résultats fusionnés</b> (combinaison de mesures entre bases) et une <b>étape de lecture du texte</b> par le LLM (extraction, classification, résolution d'entités).</p>
+
+
+<h2>5. Limites</h2>
+<ul>
+<li><b>Couverture</b> : 5 jeux sur 17 et 31 questions ; l'article rapporte des moyennes sur les 17 jeux et 5 essais par question : les chiffres ne sont pas directement comparables.</li>
+<li><b>Modèles</b> : des modèles locaux de 7 à 14 milliards de paramètres quantifiés en 4 bits, et GPT-OSS 120B en mode humain seulement ; les agents de l'article utilisent les modèles propriétaires les plus puissants du moment et peuvent exécuter du code arbitraire.</li>
+<li><b>Version de DataTalk</b> : GPT-OSS 120B a été évalué après les corrections issues de la première passe (normalisation des clés, langue de la réponse, conversion des dates et nombres stockés en texte, taille des données envoyées au rédacteur) ; les modèles locaux, avant.</li>
+<li><b>Texte libre</b> : une partie des questions suppose d'extraire une information de documents textuels, hors du périmètre de DataTalk (interrogation de champs structurés).</li>
+<li><b>Langue</b> : questions en anglais, alors que les prompts de DataTalk sont rédigés en français.</li>
+</ul>
+
+<h2>Références</h2>
+<ol class=refs>
+<li>Ma, R., Shankar, S. et al. (2026). <i>Can AI Agents Answer Your Data Questions? A Benchmark for Data Agents</i> (DAB). arXiv:2603.20576. https://github.com/ucbepic/DataAgentBench</li>
+<li>Wilson, E. B. (1927). <i>Probable Inference, the Law of Succession, and Statistical Inference</i>. JASA, 22(158).</li>
+<li>McNemar, Q. (1947). <i>Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages</i>. Psychometrika, 12(2).</li>
+</ol>
+<p class=small>Données brutes : <code>evaluation/results/external/dab-*.jsonl</code>. Rapport régénérable avec <code>python docs/resultats/generate_dab_report.py</code>.</p>
+</body></html>

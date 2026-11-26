@@ -1,0 +1,14 @@
+{
+  "description": "Démo Maison Nova répartie sur 4 bases. Enregistrée automatiquement au premier démarrage (DATATALK_BOOTSTRAP_SOURCES).",
+  "sources": [
+    {"id": "ventes_pg", "name": "Ventes", "kind": "postgres",
+     "config": {"url": "postgresql+psycopg://datatalk_ro:datatalk_ro@postgres:5432/ventes"}},
+    {"id": "catalogue_mysql", "name": "Catalogue", "kind": "mysql",
+     "config": {"url": "mysql+pymysql://datatalk_ro:datatalk_ro@mysql:3306/catalogue"}},
+    {"id": "logistique_sqlite", "name": "Logistique", "kind": "sqlite",
+     "config": {"path": "/app/dataset_ecommerce/sqlite/logistique.db"}},
+    {"id": "ecommerce_mongo", "name": "Relation client", "kind": "mongodb",
+     "config": {"uri": "mongodb://mongo:27017", "database": "ecommerce"}}
+  ],
+  "mappings_file": "correspondances_demo.json"
+}

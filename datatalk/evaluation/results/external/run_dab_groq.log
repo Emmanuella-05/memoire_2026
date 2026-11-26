@@ -1,0 +1,50 @@
+[05/11 07:15:57] === DAB mode humain avec openai/gpt-oss-120b (Groq, gratuit) : 31 questions
+[05/11 07:15:57] Passage 1 : reprise à 0/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_071557/data)
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · ok · 42.06 s
+   query2   HTTP 200 · ok · 52.45 s
+   query3   HTTP 200 · ok · 61.2 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · no_data · 41.36 s
+[05/11 07:20:35] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_071557/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 07:21:49] === DAB mode humain avec openai/gpt-oss-120b (Groq, gratuit) : 31 questions
+[05/11 07:21:49] Passage 1 : reprise à 3/31 (photo de l'état : ../sauvegardes/pendant_DAB_groq_20261105_072149/data)
+Reprise : 3 réponses déjà obtenues.
+== bookreview [humain] : 2 sources, 1 correspondance(s) (0 proposée(s) par la détection)
+   query2   HTTP 200 · ok · 41.5 s
+== googlelocal [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query2   HTTP 200 · no_data · 19.62 s
+   query3   HTTP 200 · error · 90.85 s
+   query4   HTTP 200 · error · 63.23 s
+== agnews [humain] : 2 sources, 1 correspondance(s) (1 proposée(s) par la détection)
+   query1   HTTP 200 · ok · 26.79 s
+   query2   HTTP 503 · ? · 44.44 s
+   query3   HTTP 200 · error · 60.01 s
+   query4   HTTP 200 · error · 56.41 s
+== civic_unstructured [humain] : 2 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 2.03 s
+   query2   HTTP 200 · error · 1.63 s
+   query3   HTTP 200 · error · 10.49 s
+   query4   HTTP 200 · error · 5.31 s
+   query5   HTTP 200 · error · 7.52 s
+   query6   HTTP 200 · error · 2.28 s
+   query7   HTTP 200 · error · 9.1 s
+   query8   HTTP 200 · error · 3.99 s
+   query9   HTTP 200 · error · 1.3 s
+   query10  HTTP 200 · error · 10.75 s
+== krama [humain] : 3 sources, 0 correspondance(s) (0 proposée(s) par la détection)
+   query1   HTTP 200 · error · 3.49 s
+   query2   HTTP 200 · error · 1.54 s
+   query3   HTTP 200 · error · 15.35 s
+   query4   HTTP 200 · error · 2.33 s
+   query5   HTTP 200 · error · 79.48 s
+   query6   HTTP 200 · error · 79.47 s
+   query7   HTTP 200 · error · 10.75 s
+   query8   HTTP 200 · ok · 19.39 s
+   query9   HTTP 200 · error · 12.55 s
+   query10  HTTP 200 · error · 7.8 s
+[05/11 07:33:30] Remise en place de l'état d'avant le passage (../sauvegardes/pendant_DAB_groq_20261105_072149/data)
+Sauvegarde remise en place : ['ventes_pg', 'catalogue_mysql', 'logistique_sqlite', 'ecommerce_mongo', 'zahan']
+[05/11 07:33:37] Après le passage 1 : 30/31
+[05/11 07:33:37] Quota du jour épuisé ou panne : nouvelle tentative dans 120 min

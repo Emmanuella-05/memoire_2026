@@ -1,0 +1,100 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Les sources de données sont enregistrées depuis l'interface (data/sources.json).
+      # Au premier démarrage (aucune source), la démo Maison Nova répartie sur 4 bases est enregistrée :
+      DATATALK_BOOTSTRAP_SOURCES: /app/dataset_ecommerce/sources_demo.json
+      MONGO_URI: ""
+      FRONTEND_ORIGIN: http://localhost:5173
+      # Ollama tourne directement sur le Mac (accès au GPU Apple), pas dans Docker.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # nécessaire sous Linux ; sans effet sur Mac/Windows
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data            # sources, documentation, correspondances (persistés sur le PC)
+      - ./dataset_ecommerce:/app/dataset_ecommerce:ro   # démo (base SQLite « logistique » lue sur place)
+      - hf-cache:/root/.cache/huggingface   # modèle d'embeddings téléchargé une seule fois
+      # Évaluation externe (DAB, TEND) : jeux de la littérature, en lecture seule
+      - ../datasets_recherche:/app/research:ro
+      - ./evaluation:/app/evaluation:ro
+    depends_on:
+      mongo:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+  # Démo Maison Nova : chaque base est chargée automatiquement au PREMIER démarrage (volume vide).
+  # Pour tout recharger : docker compose down -v && docker compose up -d
+
+  mongo:                       # avis, tickets SAV, sessions, fiches produits
+    image: mongo:7
+    command: ["--wiredTigerCacheSizeGB", "0.25"]   # cache limité : la démo tient largement
+    mem_limit: 768m
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+      - ./dataset_ecommerce/mongodb/ecommerce.json:/seed/ecommerce.json:ro
+      - ./dataset_ecommerce/mongodb/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+      - ../datasets_recherche:/research:ro      # évaluation externe (DAB, TEND)
+
+  postgres:                    # « ventes » : clients, commandes, lignes de commande, paiements
+    image: postgres:16
+    mem_limit: 512m
+    environment:
+      POSTGRES_DB: ventes
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5433:5432"            # 5433 côté PC pour ne pas gêner un PostgreSQL déjà installé
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./dataset_ecommerce/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../datasets_recherche:/research:ro      # évaluation externe (DAB)
+    healthcheck:               # -h 127.0.0.1 : faux pendant le chargement initial (socket local seulement)
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U admin -d ventes"]
+      interval: 3s
+      retries: 60
+
+  mysql:                       # « catalogue » : catégories, produits
+    image: mysql:8.4
+    command: ["--innodb-buffer-pool-size=128M", "--performance-schema=OFF"]   # économise ~300 Mo
+    mem_limit: 512m
+    environment:
+      MYSQL_DATABASE: catalogue
+      MYSQL_ROOT_PASSWORD: admin
+    ports:
+      - "3307:3306"            # 3307 côté PC pour ne pas gêner un MySQL déjà installé
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./dataset_ecommerce/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:               # réseau coupé pendant le chargement initial : faux tant qu'il n'est pas fini
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -padmin --silent"]
+      interval: 3s
+      retries: 60
+
+volumes:
+  hf-cache:
+  mongo-data:
+  postgres-data:
+  mysql-data:

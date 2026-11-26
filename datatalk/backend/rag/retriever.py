@@ -14,14 +14,12 @@ from typing import Any
 
 import numpy as np
 
-from ..tools.catalog_tools import (
-    BUSINESS_RULES_FILE,
-    load_database_docs,
-    load_json,
-)
+from ..sources.registry import ready_sources
+from ..tools.catalog_tools import BUSINESS_RULES_FILE, load_json
 from .embeddings import embed_query, embed_texts
 
 VECTORSTORE_DIR = Path(__file__).resolve().parent / "vectorstore"
+BUSINESS = "business"           # pseudo-source des règles métier
 INDEX_FILE = VECTORSTORE_DIR / "index.npz"
 METADATA_FILE = VECTORSTORE_DIR / "metadata.json"
 
@@ -38,39 +36,27 @@ class DocumentChunk:
     metadata: dict[str, Any]
 
 
-def _flatten_docs(database: str, payload: dict[str, Any]) -> list[DocumentChunk]:
+def _flatten_docs(source_id: str, family: str, payload: dict[str, Any]) -> list[DocumentChunk]:
+    """Un morceau par table (SQL) ou collection (MongoDB), rattaché à l'id de sa source."""
     chunks: list[DocumentChunk] = []
-    if database == "sqlite":
-        for table in payload.get("tables", []):
-            columns = table.get("columns", [])
-            col_text = " ".join(
-                f"{c.get('name', '')} {c.get('type', '')} {c.get('description', '')}"
-                for c in columns
-            )
-            text = f"table {table.get('name', '')} {table.get('description', '')} {col_text}"
-            chunks.append(DocumentChunk(database, table.get("name", ""), text, table))
-    elif database == "mongodb":
-        for collection in payload.get("collections", []):
-            fields = collection.get("fields", [])
-            field_text = " ".join(
-                f"{c.get('name', '')} {c.get('type', '')} {c.get('description', '')}"
-                for c in fields
-            )
-            text = f"collection {collection.get('name', '')} {collection.get('description', '')} {field_text}"
-            chunks.append(DocumentChunk(database, collection.get("name", ""), text, collection))
+    kind = "table" if family == "sql" else "collection"
+    for item in payload.get("tables" if family == "sql" else "collections", []):
+        cols = item.get("columns") or item.get("fields") or []
+        col_text = " ".join(f"{c.get('name', '')} {c.get('type', '')} {c.get('description', '')}" for c in cols)
+        text = f"{kind} {item.get('name', '')} {item.get('description', '')} {col_text}"
+        chunks.append(DocumentChunk(source_id, item.get("name", ""), text, {"name": item.get("name")}))
     return chunks
 
 
 def build_chunks() -> list[DocumentChunk]:
-    """Documentation SQLite + MongoDB + règles métier, à ré-indexer."""
-    chunks = (
-        _flatten_docs("sqlite", load_database_docs("sqlite"))
-        + _flatten_docs("mongodb", load_database_docs("mongodb"))
-    )
+    """Documentation de chaque source + règles métier (communes à toutes les sources), à ré-indexer."""
+    chunks: list[DocumentChunk] = []
+    for source in ready_sources():
+        chunks += _flatten_docs(source.id, source.family, source.docs())
     rules = load_json(BUSINESS_RULES_FILE).get("rules", [])
     for index, rule in enumerate(rules):
         text = rule if isinstance(rule, str) else json.dumps(rule, ensure_ascii=False)
-        chunks.append(DocumentChunk("business", f"rule_{index + 1}", text, {"rule": rule}))
+        chunks.append(DocumentChunk(BUSINESS, f"rule_{index + 1}", text, {"rule": rule}))
     return chunks
 
 
@@ -111,7 +97,7 @@ class VectorIndex:
             return []
         candidate_indices = [
             i for i, c in enumerate(self.chunks)
-            if database is None or c.database == database.lower()
+            if database is None or c.database == database
         ]
         if not candidate_indices:
             return []
@@ -161,5 +147,11 @@ def retrieve(question: str, database: str | None = None, k: int = 3) -> list[dic
 
 
 def context(question: str, database: str | None = None, k: int = 3) -> str:
-    docs = retrieve(question, database, k)
-    return "\n\n".join(f"[{d['database']}.{d['name']}] {d['text']}" for d in docs)
+    """Contexte pour un agent : les k morceaux les plus proches de SA source, plus les règles métier
+    les plus proches de la question. (Avant, le filtre par base excluait les règles métier, qui
+    n'atteignaient donc jamais les agents.)"""
+    docs = retrieve(question, database, k) if database else []
+    rules = [r for r in retrieve(question, BUSINESS, 4) if r["score"] >= 0.15]
+    parts = [f"[{d['database']}.{d['name']}] {d['text']}" for d in docs]
+    parts += [f"[règle métier] {r['text']}" for r in rules]
+    return "\n\n".join(parts)

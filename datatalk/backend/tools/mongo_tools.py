@@ -1,11 +1,10 @@
 """Outils MongoDB : inférence de schéma, garde-fous et exécution de pipelines
 d'agrégation.
 
-Deux moteurs, choisis automatiquement (voir catalog_tools.mongo_connection) :
-  - connexion saisie dans l'interface -> serveur MongoDB réel, en LECTURE SEULE
-  - MONGO_URI défini                  -> serveur MongoDB réel (les données importées y sont chargées)
-  - sinon                             -> moteur embarqué `mongomock`, alimenté par data.json
-                                         (permet d'utiliser DataTalk sans installer MongoDB)
+Deux moteurs, selon la source (backend/sources/) :
+  - serveur MongoDB (URI + base)  -> interrogé en LECTURE SEULE, jamais modifié
+  - export JSON importé           -> moteur embarqué `mongomock`, alimenté par le fichier
+                                     (permet d'utiliser DataTalk sans installer MongoDB)
 
 Garde-fous : parcours RÉCURSIF du pipeline (opérateurs d'écriture, de code
 JavaScript et d'administration interdits à toute profondeur), noms de
@@ -22,7 +21,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from .catalog_tools import MONGO_DATA, DataSourceUnavailable, mongo_connection
+from pathlib import Path
+
+from .catalog_tools import DataSourceUnavailable
 
 try:
     from pymongo import MongoClient
@@ -192,16 +193,10 @@ def analyze_mongo_payload(payload: dict[str, list[dict[str, Any]]], sample_size:
         _docs_to_collection_entry(name, docs[:sample_size], totals.get(name, len(docs)), sample_size)
         for name, docs in sorted(payload.items())
     ]
-    conn = mongo_connection()
-    return {
-        "database": "mongodb",
-        "database_name": database_name or (conn or {}).get("database") or os.getenv("MONGO_DB", "datatalk"),
-        "collections": collections,
-    }
+    return {"database": "mongodb", "database_name": database_name, "collections": collections}
 
 
-def analyze_mongodb_schema(mongo_uri: str | None = None, database: str | None = None,
-                           sample_size: int = 200) -> dict[str, Any]:
+def analyze_mongodb_schema(mongo_uri: str, database: str, sample_size: int = 200) -> dict[str, Any]:
     """Documente un serveur MongoDB existant (échantillon de chaque collection)."""
     payload, totals = read_live_mongodb(mongo_uri, database, sample_size)
     return analyze_mongo_payload(payload, sample_size, database, totals)
@@ -269,16 +264,12 @@ def check_mongo_connection(uri: str, database: str) -> dict[str, Any]:
         client.close()
 
 
-def read_live_mongodb(mongo_uri: str | None = None, database: str | None = None,
+def read_live_mongodb(mongo_uri: str, database: str,
                       limit: int = 1000) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]:
     """Lecture seule d'un serveur MongoDB : (échantillon de documents par collection,
     vrai nombre de documents par collection). Le champ _id est omis de l'échantillon."""
-    conn = mongo_connection()
-    uri = mongo_uri or (conn or {}).get("uri")
-    if not uri:
-        raise DataSourceUnavailable("Aucune connexion MongoDB n'est configurée.")
-    db_name = database or (conn or {}).get("database") or os.getenv("MONGO_DB", "datatalk")
-    client = _open_client(uri, 3000)
+    db_name = database
+    client = _open_client(mongo_uri, 3000)
     payload: dict[str, list[dict[str, Any]]] = {}
     totals: dict[str, int] = {}
     try:
@@ -297,10 +288,6 @@ def read_live_mongodb(mongo_uri: str | None = None, database: str | None = None,
     finally:
         client.close()
 
-
-def sample_live_collections(mongo_uri: str | None = None, database: str | None = None,
-                            limit: int = 1000) -> dict[str, list[dict[str, Any]]]:
-    return read_live_mongodb(mongo_uri, database, limit)[0]
 
 
 # ---------------------------------------------------------------------------
@@ -387,6 +374,17 @@ def _walk(value: Any, found: set[str], referenced: list[str], depth: int = 0) ->
             _walk(child, found, referenced, depth + 1)
 
 
+def _without_key_lists(value: Any) -> Any:
+    """Copie du pipeline où les longues listes de valeurs simples d'un $in sont remplacées par un repère."""
+    if isinstance(value, dict):
+        return {k: (["…"] if k in ("$in", "$nin") and isinstance(v, list) and len(v) > 50
+                    and all(not isinstance(x, (dict, list)) for x in v) else _without_key_lists(v))
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [_without_key_lists(v) for v in value]
+    return value
+
+
 def pipeline_rejection_reason(pipeline: Any, known_collections: list[str] | None = None) -> str | None:
     """None si le pipeline est acceptable, sinon la raison du rejet."""
     if not isinstance(pipeline, list) or not pipeline:
@@ -396,7 +394,9 @@ def pipeline_rejection_reason(pipeline: Any, known_collections: list[str] | None
     if any(not isinstance(stage, dict) or len(stage) != 1 for stage in pipeline):
         return "Chaque étape du pipeline doit être un objet avec un seul opérateur ($match, $group...)."
     try:
-        if len(json.dumps(pipeline, default=str)) > MAX_PIPELINE_CHARS:
+        # Les listes d'identifiants injectées par le code ($in des étapes chaînées, bornées par MAX_JOIN_KEYS)
+        # ne comptent pas : la limite porte sur ce que le modèle a écrit.
+        if len(json.dumps(_without_key_lists(pipeline), default=str)) > MAX_PIPELINE_CHARS:
             return "Pipeline trop volumineux."
     except (TypeError, ValueError):
         return "Pipeline non sérialisable en JSON."
@@ -417,21 +417,13 @@ def is_pipeline_safe(pipeline: Any) -> bool:
     d'écriture, de code JavaScript ou d'administration."""
     return pipeline_rejection_reason(pipeline) is None
 
-
 # ---------------------------------------------------------------------------
-# Moteurs d'exécution
+# Moteurs d'exécution (un par source)
 # ---------------------------------------------------------------------------
+# `target` décrit la source : {"uri", "database"} pour un serveur, {"file", "database"} pour un
+# export JSON (moteur embarqué). `cache_key` identifie la source (un moteur embarqué par source).
 
-_mock_cache: dict[str, Any] = {"stamp": None, "client": None}
-
-
-def _use_real_server() -> bool:
-    return mongo_connection() is not None
-
-
-def _db_name() -> str:
-    conn = mongo_connection()
-    return conn["database"] if conn else os.getenv("MONGO_DB", "datatalk")
+_mock_cache: dict[str, dict[str, Any]] = {}
 
 
 def _to_bson(value: Any) -> Any:
@@ -458,78 +450,55 @@ def _to_bson(value: Any) -> Any:
     return value
 
 
-def _mock_client():
-    """Client mongomock alimenté par data.json (rechargé si le fichier change)."""
+def read_payload_file(path: Path) -> dict[str, list[dict[str, Any]]]:
+    if not path.exists():
+        raise DataSourceUnavailable(f"Export MongoDB introuvable : {path.name}.")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _mock_client(path: Path, cache_key: str):
+    """Client mongomock alimenté par l'export JSON de la source (rechargé si le fichier change)."""
     try:
         import mongomock
     except ImportError as exc:
-        raise DataSourceUnavailable(
-            "Le paquet 'mongomock' est requis sans MONGO_URI (pip install mongomock)."
-        ) from exc
-    if not MONGO_DATA.exists():
-        raise DataSourceUnavailable("Aucune donnée MongoDB n'a été importée.")
-    stat = MONGO_DATA.stat()
+        raise DataSourceUnavailable("Le paquet 'mongomock' est requis pour un export JSON (pip install mongomock).") from exc
+    if not path.exists():
+        raise DataSourceUnavailable(f"Export MongoDB introuvable : {path.name}.")
+    stat = path.stat()
     stamp = (stat.st_mtime_ns, stat.st_size)
-    if _mock_cache["stamp"] != stamp:
-        payload = json.loads(MONGO_DATA.read_text(encoding="utf-8"))
+    cached = _mock_cache.get(cache_key)
+    if not cached or cached["stamp"] != stamp:
         client = mongomock.MongoClient()
-        db = client[_db_name()]
-        for name, docs in payload.items():
+        db = client["embedded"]
+        for name, docs in read_payload_file(path).items():
             if docs:
                 db[name].insert_many(copy.deepcopy(docs))
-        _mock_cache.update(stamp=stamp, client=client)
-    return _mock_cache["client"]
+        cached = _mock_cache[cache_key] = {"stamp": stamp, "client": client}
+    return cached["client"]
 
 
-def load_payload_into_server(payload: dict[str, list[dict[str, Any]]]) -> None:
-    """Charge les collections importées dans le serveur MongoDB (MONGO_URI).
-    Les collections portant le même nom sont remplacées. Refusé pour une base
-    connectée depuis l'interface : elle est en lecture seule."""
-    conn = mongo_connection()
-    if not conn:
-        raise DataSourceUnavailable("Aucun serveur MongoDB n'est configuré.")
-    if conn["source"] == "connected":
-        raise ValueError("La base MongoDB connectée est en lecture seule : aucune donnée n'y est écrite.")
-    if MongoClient is None:
-        raise DataSourceUnavailable("Le paquet 'pymongo' n'est pas installé.")
-    client = MongoClient(conn["uri"], serverSelectionTimeoutMS=3000)
-    try:
-        db = client[conn["database"]]
-        for name, docs in payload.items():
-            db.drop_collection(name)
-            if docs:
-                db[name].insert_many(copy.deepcopy(docs))
-    except PyMongoError as exc:
-        raise DataSourceUnavailable(f"Import dans MongoDB impossible ({type(exc).__name__}).") from exc
-    finally:
-        client.close()
+def drop_cached_engine(cache_key: str) -> None:
+    _mock_cache.pop(cache_key, None)
 
 
-def execute_mongo(collection: str, pipeline: list[dict[str, Any]],
-                  known_collections: list[str] | None = None,
-                  max_rows: int = MAX_FETCH_ROWS) -> list[dict[str, Any]]:
-    reason = collection_rejection_reason(collection, known_collections) or pipeline_rejection_reason(
-        pipeline, known_collections
-    )
-    if reason:
-        raise ValueError(reason)
-
-    conn = mongo_connection()
-    if conn:
+def _aggregate(target: dict[str, Any], cache_key: str, collection: str, pipeline: list[dict[str, Any]],
+               max_rows: int) -> list[dict[str, Any]]:
+    """Exécute un pipeline (déjà contrôlé) sur la source décrite par `target`."""
+    if target.get("uri"):
         if MongoClient is None:
             raise DataSourceUnavailable("Le paquet 'pymongo' n'est pas installé.")
-        client = MongoClient(conn["uri"], serverSelectionTimeoutMS=3000)
+        client = MongoClient(target["uri"], serverSelectionTimeoutMS=3000)
+        db = client[target["database"]]
         pipeline = _to_bson(pipeline)
         kwargs: dict[str, Any] = {"maxTimeMS": MAX_TIME_MS, "allowDiskUse": False}
         close = client.close
     else:
-        client = _mock_client()
+        db = _mock_client(Path(target["file"]), cache_key)["embedded"]
         kwargs = {}
         close = lambda: None  # le client mongomock est conservé en cache
-
     try:
         try:
-            cursor = client[_db_name()][collection].aggregate(pipeline, **kwargs)
+            cursor = db[collection].aggregate(pipeline, **kwargs)
             rows = list(itertools.islice(cursor, max_rows + 1))
         except PyMongoError as exc:
             name = type(exc).__name__
@@ -545,3 +514,15 @@ def execute_mongo(collection: str, pipeline: list[dict[str, Any]],
         return rows
     finally:
         close()
+
+
+def execute_mongo(target: dict[str, Any], cache_key: str, collection: str, pipeline: list[dict[str, Any]],
+                  known_collections: list[str] | None = None,
+                  max_rows: int = MAX_FETCH_ROWS) -> list[dict[str, Any]]:
+    """Contrôle (collection connue, aucun opérateur interdit) puis exécute le pipeline."""
+    reason = collection_rejection_reason(collection, known_collections) or pipeline_rejection_reason(
+        pipeline, known_collections
+    )
+    if reason:
+        raise ValueError(reason)
+    return _aggregate(target, cache_key, collection, pipeline, max_rows)

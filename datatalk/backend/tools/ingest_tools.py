@@ -1,410 +1,108 @@
-"""Ingestion des données importées par l'utilisateur.
+"""Ingestion : ajout et analyse des sources, correspondances entre bases.
 
-Chaîne complète  upload → analyse → documentation → correspondances :
+Chaîne complète  ajout d'une source → analyse → documentation → correspondances :
 
-  1. validation du fichier reçu (SQLite valide, JSON {collection: [documents]})
-  2. installation dans l'espace de travail (remplacement atomique)
-  3. génération de la documentation structurée des schémas
-     (tables/colonnes/valeurs d'exemple, collections/champs/types)
-  4. détection automatique des correspondances SQL ↔ MongoDB à partir des noms
-     ET des valeurs (recouvrement des clés), enregistrées dans mappings.json
-  5. invalidation de l'index RAG
-
-Aucune donnée « réelle » n'est requise pour développer ou tester cette chaîne.
+  1. ajout : fichier SQLite ou export JSON MongoDB importé, ou serveur (PostgreSQL,
+     MySQL, MongoDB) dont la connexion est testée avant l'enregistrement ;
+  2. documentation structurée du schéma de chaque source (adaptateur de la source) ;
+  3. détection des correspondances entre DEUX sources quelconques, à partir des noms
+     ET des valeurs : un échantillon de clés d'un côté est recherché dans TOUTE la
+     colonne de l'autre côté. Les correspondances détectées sont seulement PROPOSÉES :
+     l'utilisateur les confirme avant qu'elles servent à relier deux bases ;
+  4. invalidation de l'index RAG.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
-import unicodedata
+import threading
+import time
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
 from ..rag.retriever import reset_index
+from ..sources.adapters import forget_engine, get_adapter, normalize_sql_url
+from ..sources.registry import (
+    KINDS,
+    Source,
+    add_source,
+    get_source,
+    list_sources,
+    registry_exists,
+    remove_source,
+    save_docs,
+    update_source,
+)
 from .catalog_tools import (
-    MAPPINGS_FILE,
-    MONGO_DATA,
-    MONGO_DOCS,
-    SQLITE_DB,
-    SQLITE_DOCS,
+    LEGACY_MONGO_CONNECTION,
+    LEGACY_MONGO_DATA,
+    LEGACY_SQLITE_DB,
     DataSourceUnavailable,
     _write_json,
-    clear_mongo_connection,
     load_all_mappings,
+    load_json,
     mapping_is_valid,
-    mongo_connection,
     normalize_key,
-    save_mongo_connection,
+    NORMALIZE_MODES,
+    same_link,
+    save_mappings,
 )
-from .mongo_tools import (
-    analyze_mongo_payload,
-    check_mongo_connection,
-    iter_scalar_values,
-    load_payload_into_server,
-    read_live_mongodb,
-    validate_mongo_payload,
-)
-from .sql_tools import _connect_ro, analyze_sqlite_schema
+from .mongo_tools import validate_mongo_payload
+from .naming import NON_KEY_TYPES, key_like, signature, singular
+from .sql_tools import analyze_sqlite_schema
 
 SQLITE_MAGIC = b"SQLite format 3\x00"
-SAMPLE_VALUES_PER_COLUMN = 3
-MAX_ENUM_VALUES = 20  # au plus 20 valeurs distinctes pour qu'une colonne soit « catégorielle »
-MAX_KEY_VALUES = 2000
+KEY_SAMPLE = 500            # valeurs de clé échantillonnées de chaque côté
+MIN_OVERLAP = 0.5           # en dessous, aucune proposition
+_MONGO_NON_KEY = {"array", "object", "date", "boolean", "double", "float", "decimal", "null"}
 
-GENERIC_TOKENS = {"id", "ids", "key", "ref", "reference", "code", "uuid", "guid",
-                  "number", "num", "no", "pk", "fk", "idx"}
-KEY_LIKE_TOKENS = GENERIC_TOKENS | {"email", "sku", "isbn", "slug", "username", "login", "matricule"}
-NON_KEY_TYPES = ("BLOB", "REAL", "FLOA", "DOUB", "DATE", "TIME", "BOOL")
+_analysis_lock = threading.Lock()
+bootstrap_state: dict[str, Any] = {"running": False, "message": None}
 
 
 # ---------------------------------------------------------------------------
-# Noms : tokens, singulier, « ressemble à une clé »
+# Analyse
 # ---------------------------------------------------------------------------
 
-def _tokens(name: str) -> list[str]:
-    name = unicodedata.normalize("NFKD", name)                       # « employé » -> « employe »
-    name = "".join(c for c in name if not unicodedata.combining(c))
-    name = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", name)
-    return [t for t in re.split(r"[^A-Za-z0-9]+", name.lower()) if t]
-
-
-# Mêmes entités, noms différents (français / anglais) : « client_id » d'un côté et « customer_id »
-# de l'autre désignent la même entité. Liste volontairement prudente : pas de mot ambigu
-# (account, item, article...), car une fausse équivalence créerait une fausse correspondance.
-ENTITY_SYNONYMS = [
-    ("customer", "client", "acheteur", "buyer", "consommateur", "consumer"),
-    ("product", "produit"),
-    ("order", "commande", "achat", "purchase"),
-    ("user", "utilisateur", "membre", "member"),
-    ("review", "avis", "avi", "commentaire"),
-    ("supplier", "fournisseur", "vendor", "vendeur", "seller"),
-    ("employee", "employe", "salarie"),
-    ("invoice", "facture"),
-    ("payment", "paiement", "reglement"),
-    ("delivery", "livraison", "shipment", "expedition"),
-    ("category", "categorie"),
-    ("store", "magasin", "boutique", "shop"),
-    ("producer", "producteur", "farmer", "agriculteur"),
-]
-_CANONICAL = {word: group[0] for group in ENTITY_SYNONYMS for word in group}
-
-
-def _singular(word: str) -> str:
-    if word.endswith("ies") and len(word) > 4:
-        return word[:-3] + "y"
-    if word.endswith("s") and not word.endswith("ss") and len(word) > 3:
-        return word[:-1]
-    return word
-
-
-def _signature(field: str, container: str) -> set[str]:
-    """Mots significatifs d'un champ ; si le champ est générique (id, code...),
-    on emprunte le nom de la table/collection (customers.id -> {customer})."""
-    def canon(token: str) -> str:
-        word = _singular(token)
-        return _CANONICAL.get(word, word)
-
-    sig = {canon(t) for t in _tokens(field) if t not in GENERIC_TOKENS}
-    if not sig:
-        sig = {canon(t) for t in _tokens(container) if t not in GENERIC_TOKENS}
-    return sig
-
-
-def _key_like(field: str) -> bool:
-    return any(t in KEY_LIKE_TOKENS for t in _tokens(field))
-
-
-# ---------------------------------------------------------------------------
-# Documentation SQLite
-# ---------------------------------------------------------------------------
-
-def _quote(identifier: str) -> str:
-    return '"' + identifier.replace('"', '""') + '"'
-
-
-def _short(value: Any) -> Any:
-    return value[:40] + "…" if isinstance(value, str) and len(value) > 40 else value
-
-
-def _distinct_values(conn: sqlite3.Connection, table: str, column: dict[str, Any]) -> list[Any]:
-    """Toutes les valeurs d'une colonne texte catégorielle (peu de valeurs, qui se répètent),
-    sinon []. Évite les colonnes d'identifiants, de noms propres ou de texte libre."""
-    declared = str(column.get("type") or "").upper()
-    if declared and not any(t in declared for t in ("CHAR", "TEXT", "CLOB")):
-        return []
-    name = column["name"]
-    if column.get("primary_key") or _key_like(name):
-        return []
+def analyze_source(source: Source) -> dict[str, Any]:
+    """Documente une source. En cas d'échec, la documentation garde l'erreur (source « non prête »)."""
     try:
-        rows = conn.execute(
-            f"SELECT {_quote(name)}, COUNT(*) AS n FROM {_quote(table)} "
-            f"WHERE {_quote(name)} IS NOT NULL GROUP BY {_quote(name)} ORDER BY n DESC, 1 LIMIT {MAX_ENUM_VALUES + 1}"
-        ).fetchall()
-    except Exception:
-        return []
-    if not rows or len(rows) > MAX_ENUM_VALUES:
-        return []
-    values = [r[0] for r in rows]
-    total = sum(r[1] for r in rows)
-    if not all(isinstance(v, str) and len(v) <= 40 for v in values) or total < 2 * len(values):
-        return []   # valeurs presque toutes différentes : identifiants / texte libre, pas une catégorie
-    return values
-
-
-def build_sqlite_docs(db_path: Path = SQLITE_DB) -> dict[str, Any]:
-    """Schéma SQLite enrichi : nombre de lignes et valeurs d'exemple par colonne."""
-    docs = analyze_sqlite_schema(db_path)
-    conn = _connect_ro(db_path)
-    try:
-        for table in docs["tables"]:
-            table.setdefault("description", "")
-            try:
-                table["row_count"] = conn.execute(f"SELECT COUNT(*) FROM {_quote(table['name'])}").fetchone()[0]
-            except Exception:
-                table["row_count"] = None
-            for column in table["columns"]:
-                if any(t in column["type"].upper() for t in ("BLOB",)):
-                    continue
-                try:
-                    values = [
-                        _short(row[0]) for row in conn.execute(
-                            f"SELECT DISTINCT {_quote(column['name'])} FROM {_quote(table['name'])} "
-                            f"WHERE {_quote(column['name'])} IS NOT NULL LIMIT {SAMPLE_VALUES_PER_COLUMN}"
-                        )
-                    ]
-                except Exception:
-                    values = []
-                if values:
-                    column["sample_values"] = values
-                enum = _distinct_values(conn, table["name"], column)
-                if enum:
-                    column["distinct_values"] = enum
-    finally:
-        conn.close()
+        docs = get_adapter(source).analyze()
+    except (DataSourceUnavailable, ValueError) as exc:
+        save_docs(source, {"database": source.kind, "tables" if source.family == "sql" else "collections": [],
+                           "error": str(exc)})
+        raise
+    save_docs(source, docs)
     return docs
 
 
-# ---------------------------------------------------------------------------
-# Détection des correspondances SQL ↔ MongoDB
-# ---------------------------------------------------------------------------
-
-def _sqlite_key_candidates(docs: dict[str, Any], db_path: Path) -> list[dict[str, Any]]:
-    candidates = []
-    conn = _connect_ro(db_path)
-    try:
-        for table in docs.get("tables", []):
-            fk_columns = {fk["column"] for fk in table.get("foreign_keys", [])}
-            for column in table.get("columns", []):
-                ctype = column.get("type", "").upper()
-                if any(t in ctype for t in NON_KEY_TYPES):
-                    continue
-                if not (column.get("primary_key") or column["name"] in fk_columns or _key_like(column["name"])):
-                    continue
+def analyze_workspace(source_ids: list[str] | None = None) -> dict[str, Any]:
+    """(Ré)analyse les sources (toutes par défaut), puis les correspondances et l'index RAG.
+    Une source injoignable n'empêche pas l'analyse des autres : son erreur est conservée."""
+    with _analysis_lock:
+        errors = {}
+        for source in list_sources():
+            if source_ids is None or source.id in source_ids:
+                forget_engine(source.id)
                 try:
-                    raw = conn.execute(
-                        f"SELECT DISTINCT {_quote(column['name'])} FROM {_quote(table['name'])} "
-                        f"WHERE {_quote(column['name'])} IS NOT NULL LIMIT {MAX_KEY_VALUES}"
-                    ).fetchall()
-                except Exception:
-                    continue
-                values = {k for k in (normalize_key(r[0]) for r in raw) if k is not None}
-                if values:
-                    candidates.append({
-                        "table": table["name"], "column": column["name"], "values": values,
-                        "sig": _signature(column["name"], table["name"]),
-                    })
-    finally:
-        conn.close()
-    return candidates
+                    analyze_source(source)
+                except (DataSourceUnavailable, ValueError) as exc:
+                    errors[source.id] = str(exc)
+        refresh_mappings()
+        reset_index()
+        return {**summary(), "errors": errors}
 
 
-def _mongo_key_candidates(payload: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    candidates = []
-    for collection, docs in payload.items():
-        values_by_path: dict[str, set[str]] = {}
-        for doc in docs[:MAX_KEY_VALUES]:
-            for path, scalar in iter_scalar_values(doc):
-                key = normalize_key(scalar)
-                if key is not None:
-                    values_by_path.setdefault(path, set()).add(key)
-        for path, values in values_by_path.items():
-            if _key_like(path.split(".")[-1]) or _key_like(path):
-                candidates.append({
-                    "collection": collection, "field": path, "values": values,
-                    "sig": _signature(path.split(".")[-1], collection),
-                })
-    return candidates
-
-
-def _numeric_only(values: set[str]) -> bool:
-    return bool(values) and all(v.lstrip("-").isdigit() for v in values)
-
-
-def suggest_mappings(sqlite_docs: dict[str, Any], db_path: Path,
-                     mongo_payload: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """Propose des correspondances (table.colonne ↔ collection.champ) quand les
-    noms se ressemblent ET que les valeurs de clés se recoupent réellement."""
-    best: dict[tuple[str, str], dict[str, Any]] = {}
-    sql_candidates = _sqlite_key_candidates(sqlite_docs, db_path)
-    for s in sql_candidates:
-        for m in _mongo_key_candidates(mongo_payload):
-            common = s["values"] & m["values"]
-            if not common:
-                continue
-            overlap = len(common) / min(len(s["values"]), len(m["values"]))
-            shared_words = s["sig"] & m["sig"]
-            name_match = bool(shared_words)
-            # Des entiers (1, 2, 3...) se recoupent par simple coïncidence entre deux colonnes d'identifiants
-            # sans rapport (customers.customer_id ↔ tickets.ticket_id) : ce n'est PAS une preuve. Seuls des
-            # codes qui se recoupent (SKU-001, e-mails, UUID...) valent preuve sans nom de champ commun.
-            strong_values = overlap >= 0.9 and len(common) >= 5 and not _numeric_only(common)
-            # Preuve par les seules valeurs, assez forte pour valider SANS intervention de l'utilisateur :
-            # beaucoup de codes distincts (≥ 10), quasi tous communs (≥ 95 %). Le hasard ne produit pas ça.
-            proven_by_values = strong_values and overlap >= 0.95 and len(common) >= 10
-            if overlap < 0.5 or not (name_match or strong_values):
-                continue
-            confidence = 0.6 * overlap + 0.4 * (1.0 if name_match else 0.0)
-            if proven_by_values:
-                confidence = max(confidence, 0.85)
-            confidence = round(confidence, 2)
-            pair = (s["table"], m["collection"])
-            if pair in best and best[pair]["confidence"] >= confidence:
-                continue
-            entity = sorted(shared_words)[0] if shared_words else _singular(s["table"])
-            best[pair] = {
-                "entity": entity,
-                "sqlite": {"table": s["table"], "key": s["column"]},
-                "mongodb": {"collection": m["collection"], "key": m["field"]},
-                "status": "suggested",
-                "source": "auto",
-                "confidence": confidence,
-                "evidence": {
-                    "common_values": len(common),
-                    "sqlite_distinct": len(s["values"]),
-                    "mongodb_distinct": len(m["values"]),
-                    "overlap": round(overlap, 2),
-                    "names_match": name_match,
-                    "proven_by_values": proven_by_values,
-                },
-            }
-    return sorted(best.values(), key=lambda x: -x["confidence"])
-
-
-def _same_link(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    return (
-        a["sqlite"]["table"] == b["sqlite"]["table"] and a["sqlite"]["key"] == b["sqlite"]["key"]
-        and a["mongodb"]["collection"] == b["mongodb"]["collection"] and a["mongodb"]["key"] == b["mongodb"]["key"]
-    )
-
-
-def mapping_matches_docs(mapping: dict[str, Any], sqlite_docs: dict[str, Any], mongo_docs: dict[str, Any]) -> bool:
-    """La correspondance référence-t-elle des tables/colonnes/collections/champs existants ?"""
-    if not mapping_is_valid(mapping):
-        return False
-    table = next((t for t in sqlite_docs.get("tables", []) if t["name"] == mapping["sqlite"]["table"]), None)
-    if not table or mapping["sqlite"]["key"] not in {c["name"] for c in table.get("columns", [])}:
-        return False
-    coll = next((c for c in mongo_docs.get("collections", []) if c["name"] == mapping["mongodb"]["collection"]), None)
-    return bool(coll and mapping["mongodb"]["key"] in {f["name"] for f in coll.get("fields", [])})
-
-
-def refresh_mappings(sqlite_docs: dict[str, Any] | None, mongo_docs: dict[str, Any] | None,
-                     db_path: Path, mongo_payload: dict[str, list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
-    """Recalcule les suggestions en conservant les choix de l'utilisateur
-    (manuels, confirmés ou rejetés) tant qu'ils restent valides."""
-    existing = load_all_mappings()
-    kept = [
-        m for m in existing
-        if (m.get("source") == "manual" or m.get("status") in ("confirmed", "rejected"))
-        and sqlite_docs and mongo_docs and mapping_matches_docs(m, sqlite_docs, mongo_docs)
-    ]
-    suggestions: list[dict[str, Any]] = []
-    if sqlite_docs and sqlite_docs.get("tables") and mongo_payload:
-        for s in suggest_mappings(sqlite_docs, db_path, mongo_payload):
-            if not any(_same_link(s, k) for k in kept):
-                suggestions.append(s)
-    mappings = kept + suggestions
-    _write_json(MAPPINGS_FILE, {"mappings": mappings})
-    return mappings
-
-
-def save_user_mappings(mappings: Any) -> list[dict[str, Any]]:
-    """Remplace les correspondances par celles de l'utilisateur (après
-    vérification contre la documentation existante)."""
-    if not isinstance(mappings, list):
-        raise ValueError("Les correspondances doivent être une liste.")
-    sqlite_docs = _read_docs(SQLITE_DOCS, "tables")
-    mongo_docs = _read_docs(MONGO_DOCS, "collections")
-    cleaned = []
-    for index, m in enumerate(mappings, start=1):
-        if not isinstance(m, dict) or not mapping_is_valid(m):
-            raise ValueError(f"Correspondance {index} incomplète : sqlite.table/key et mongodb.collection/key sont requis.")
-        if not mapping_matches_docs(m, sqlite_docs, mongo_docs):
-            raise ValueError(f"Correspondance {index} : table, colonne, collection ou champ introuvable dans les schémas.")
-        status = m.get("status", "confirmed")
-        if status not in ("confirmed", "suggested", "rejected"):
-            raise ValueError(f"Correspondance {index} : statut invalide {status!r}.")
-        cleaned.append({
-            "entity": str(m.get("entity") or m["sqlite"]["table"]),
-            "sqlite": {"table": m["sqlite"]["table"], "key": m["sqlite"]["key"]},
-            "mongodb": {"collection": m["mongodb"]["collection"], "key": m["mongodb"]["key"]},
-            "status": status,
-            "source": "manual" if m.get("source") != "auto" else "auto",
-            **({"confidence": m["confidence"]} if "confidence" in m else {}),
-            **({"evidence": m["evidence"]} if "evidence" in m else {}),
-        })
-    _write_json(MAPPINGS_FILE, {"mappings": cleaned})
-    return cleaned
+def summary() -> dict[str, Any]:
+    return {"sources": [s.public() for s in list_sources()], "mappings": load_all_mappings()}
 
 
 # ---------------------------------------------------------------------------
-# Points d'entrée : upload et ré-analyse
+# Ajout / suppression de sources
 # ---------------------------------------------------------------------------
-
-def _read_docs(path: Path, key: str) -> dict[str, Any]:
-    if not path.exists():
-        return {key: []}
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return {key: []}
-
-
-def _read_mongo_source() -> tuple[dict[str, list[dict[str, Any]]] | None, dict[str, int] | None]:
-    """Données MongoDB à analyser : (documents, vrais totaux par collection).
-    Base connectée depuis l'interface : toujours le serveur (le JSON importé auparavant
-    est ignoré, pas supprimé). Sinon : fichier importé, puis serveur MONGO_URI."""
-    conn = mongo_connection()
-    if conn and conn["source"] == "connected":
-        return read_live_mongodb(conn["uri"], conn["database"], limit=MAX_KEY_VALUES)
-    if MONGO_DATA.exists():
-        return json.loads(MONGO_DATA.read_text(encoding="utf-8")), None
-    if conn:
-        return read_live_mongodb(conn["uri"], conn["database"], limit=MAX_KEY_VALUES)
-    return None, None
-
-
-def _read_mongo_payload() -> dict[str, list[dict[str, Any]]] | None:
-    return _read_mongo_source()[0]
-
-
-def _summary(sqlite_docs: dict[str, Any] | None, mongo_docs: dict[str, Any] | None,
-             mappings: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "sqlite": None if not sqlite_docs else [
-            {"table": t["name"], "columns": len(t["columns"]), "rows": t.get("row_count")}
-            for t in sqlite_docs.get("tables", [])
-        ],
-        "mongodb": None if not mongo_docs else [
-            {"collection": c["name"], "fields": len(c["fields"]), "documents": c.get("document_count")}
-            for c in mongo_docs.get("collections", [])
-        ],
-        "mappings": mappings,
-    }
-
 
 def validate_sqlite_file(path: Path) -> None:
     """Lève ValueError si le fichier n'est pas une base SQLite exploitable."""
@@ -412,86 +110,318 @@ def validate_sqlite_file(path: Path) -> None:
         if handle.read(16) != SQLITE_MAGIC:
             raise ValueError("Ce fichier n'est pas une base SQLite valide.")
     try:
-        conn = _connect_ro(path)
-    except DataSourceUnavailable as exc:
-        raise ValueError(str(exc)) from exc
-    try:
-        if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-            raise ValueError("La base SQLite est corrompue (quick_check a échoué).")
-        tables = conn.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-        ).fetchone()[0]
-        if tables == 0:
-            raise ValueError("La base SQLite ne contient aucune table.")
-    except ValueError:
-        raise
+        tables = analyze_sqlite_schema(path)["tables"]
     except Exception as exc:
         raise ValueError(f"Base SQLite illisible : {exc}") from exc
-    finally:
-        conn.close()
+    if not tables:
+        raise ValueError("La base SQLite ne contient aucune table.")
 
 
-def ingest_sqlite_file(uploaded: Path) -> dict[str, Any]:
-    """Installe la base reçue (déjà écrite dans `uploaded`, à côté de la cible),
-    puis génère sa documentation et rafraîchit les correspondances."""
-    validate_sqlite_file(uploaded)
-    SQLITE_DB.parent.mkdir(parents=True, exist_ok=True)
+def _finish_new_source(source: Source) -> dict[str, Any]:
+    """Analyse la source qui vient d'être ajoutée ; si l'analyse échoue, la source est retirée."""
     try:
-        os.replace(uploaded, SQLITE_DB)       # atomique si même disque
-    except OSError:
-        shutil.move(str(uploaded), str(SQLITE_DB))
-    return analyze_workspace()
-
-
-def ingest_mongo_payload(payload: Any) -> dict[str, Any]:
-    """Valide, installe les données MongoDB, puis génère documentation et correspondances."""
-    conn = mongo_connection()
-    if conn and conn["source"] == "connected":
-        raise ValueError(
-            "Une base MongoDB est connectée (lecture seule) : déconnectez-la avant d'importer un fichier JSON."
-        )
-    payload = validate_mongo_payload(payload)
-    _write_json(MONGO_DATA, payload)
-    if conn:
-        load_payload_into_server(payload)
-    return analyze_workspace()
-
-
-def connect_mongodb(uri: str, database: str) -> dict[str, Any]:
-    """Connecte DataTalk à une base MongoDB existante (lecture seule) : teste la
-    connexion, la mémorise, puis documente la base et propose les correspondances."""
-    info = check_mongo_connection(uri, database)      # ValueError lisible si inutilisable
-    persisted = save_mongo_connection(uri, database)
-    try:
-        summary = analyze_workspace()
-    except Exception:
-        clear_mongo_connection()                      # ne pas garder une connexion non analysable
+        analyze_source(source)
+    except (DataSourceUnavailable, ValueError):
+        remove_source(source.id)
+        forget_engine(source.id)
         raise
-    return {"summary": summary, "collections": info["collections"], "persisted": persisted}
-
-
-def disconnect_mongodb() -> dict[str, Any]:
-    """Oublie la connexion saisie dans l'interface (la base MongoDB n'est pas touchée)."""
-    clear_mongo_connection()
-    if not MONGO_DATA.exists() and not mongo_connection():
-        MONGO_DOCS.unlink(missing_ok=True)            # plus aucune source MongoDB : doc obsolète
-    return analyze_workspace()
-
-
-def analyze_workspace() -> dict[str, Any]:
-    """(Ré)génère toute la documentation à partir des données présentes :
-    schémas SQLite et MongoDB, correspondances suggérées, index RAG."""
-    sqlite_docs = None
-    if SQLITE_DB.exists():
-        sqlite_docs = build_sqlite_docs(SQLITE_DB)
-        _write_json(SQLITE_DOCS, sqlite_docs)
-
-    mongo_payload, mongo_totals = _read_mongo_source()
-    mongo_docs = None
-    if mongo_payload is not None:
-        mongo_docs = analyze_mongo_payload(mongo_payload, totals=mongo_totals)
-        _write_json(MONGO_DOCS, mongo_docs)
-
-    mappings = refresh_mappings(sqlite_docs, mongo_docs, SQLITE_DB, mongo_payload)
+    refresh_mappings()
     reset_index()
-    return _summary(sqlite_docs, mongo_docs, mappings)
+    return {"source": get_source(source.id).public(), **summary()}
+
+
+def add_uploaded_sqlite(name: str, uploaded: Path) -> dict[str, Any]:
+    """Installe une base SQLite reçue (déjà écrite dans `uploaded`) comme nouvelle source."""
+    validate_sqlite_file(uploaded)
+    source = add_source(name or uploaded.stem, "sqlite", {})
+    target = source.folder / "data.db"
+    shutil.move(str(uploaded), str(target))
+    source.config = {"path": str(target.relative_to(target.parents[2]))}   # relatif à data/
+    update_source(source)
+    return _finish_new_source(source)
+
+
+def add_uploaded_mongo(name: str, payload: Any) -> dict[str, Any]:
+    """Installe un export JSON {collection: [documents]} comme nouvelle source MongoDB (moteur embarqué)."""
+    payload = validate_mongo_payload(payload)
+    source = add_source(name or "MongoDB (export)", "mongodb", {})
+    target = source.folder / "data.json"
+    _write_json(target, payload)
+    source.config = {"file": str(target.relative_to(target.parents[2]))}
+    update_source(source)
+    return _finish_new_source(source)
+
+
+def add_server_source(kind: str, name: str, url: str | None = None, uri: str | None = None,
+                      database: str | None = None) -> dict[str, Any]:
+    """Connecte un serveur existant (lecture seule) : la connexion est testée avant l'enregistrement."""
+    if kind not in KINDS or kind == "sqlite":
+        raise ValueError("Type de serveur attendu : postgres, mysql ou mongodb.")
+    if kind == "mongodb":
+        if not uri or not database:
+            raise ValueError("Pour MongoDB, l'URI (mongodb://…) et le nom de la base sont obligatoires.")
+        config = {"uri": uri.strip(), "database": database.strip()}
+    else:
+        if not url:
+            raise ValueError("L'URL de connexion est obligatoire (ex. postgresql://utilisateur:motdepasse@hôte:5432/base).")
+        config = {"url": normalize_sql_url(kind, url)}
+    probe = Source(id="__test__", name=name, kind=kind, config=config)
+    try:
+        get_adapter(probe).test()
+    finally:
+        forget_engine("__test__")
+    return _finish_new_source(add_source(name, kind, config))
+
+
+def delete_source(source_id: str) -> dict[str, Any]:
+    """Retire une source, ses correspondances et sa documentation (la base elle-même n'est jamais touchée)."""
+    remove_source(source_id)
+    forget_engine(source_id)
+    kept = [m for m in load_all_mappings()
+            if source_id not in (m["left"]["source"], m["right"]["source"])]
+    save_mappings(kept)
+    reset_index()
+    return summary()
+
+
+# ---------------------------------------------------------------------------
+# Détection des correspondances entre deux sources
+# ---------------------------------------------------------------------------
+
+def _numeric_only(values: list[Any]) -> bool:
+    keys = [normalize_key(v) for v in values]
+    return bool(keys) and all(k is not None and k.lstrip("-").isdigit() for k in keys)
+
+
+def _key_candidates(source: Source) -> list[dict[str, Any]]:
+    """Colonnes / champs qui peuvent servir de clé de jointure."""
+    out = []
+    for container in source.containers():
+        name = container.get("name", "")
+        if source.family == "sql":
+            fk_cols = {fk.get("column") for fk in container.get("foreign_keys", [])}
+            for col in container.get("columns", []):
+                ctype = str(col.get("type") or "").upper()
+                if any(t in ctype for t in NON_KEY_TYPES):
+                    continue
+                if col.get("primary_key") or col["name"] in fk_cols or key_like(col["name"]):
+                    out.append({"source": source.id, "container": name, "key": col["name"],
+                                "sig": signature(col["name"], name)})
+        else:
+            fields = {f.get("name"): str(f.get("type") or "").lower() for f in container.get("fields", [])}
+            for field, ftype in fields.items():
+                if not field or field == "_id" or ftype in _MONGO_NON_KEY:
+                    continue
+                parts = field.split(".")
+                if any(fields.get(".".join(parts[:i])) == "array" for i in range(1, len(parts))):
+                    continue        # champ à l'intérieur d'un tableau : pas une clé de jointure simple
+                if key_like(parts[-1]) or key_like(field):
+                    out.append({"source": source.id, "container": name, "key": field,
+                                "sig": signature(parts[-1], name)})
+    return out
+
+
+def suggest_mappings(sources: list[Source]) -> list[dict[str, Any]]:
+    """Propose des correspondances (source.conteneur.clé ↔ source.conteneur.clé) quand les noms
+    se ressemblent ET que les valeurs se recoupent réellement.
+
+    Recoupement : KEY_SAMPLE valeurs distinctes d'un côté sont recherchées dans TOUTE la colonne
+    de l'autre côté (et réciproquement) ; on garde le meilleur des deux sens. Comparer deux
+    échantillons entre eux ratait les liens sur les grandes tables (12 000 clients)."""
+    adapters = {s.id: get_adapter(s) for s in sources}
+    candidates = {s.id: _key_candidates(s) for s in sources}
+    samples: dict[tuple[str, str, str], list[Any]] = {}
+
+    def sample(c: dict[str, Any]) -> list[Any]:
+        ident = (c["source"], c["container"], c["key"])
+        if ident not in samples:
+            try:
+                samples[ident] = adapters[c["source"]].key_values(c["container"], c["key"], KEY_SAMPLE)
+            except Exception:
+                samples[ident] = []
+        return samples[ident]
+
+    def coverage(values: list[Any], target: dict[str, Any]) -> float:
+        if not values:
+            return 0.0
+        try:
+            found = adapters[target["source"]].count_matches(target["container"], target["key"], values)
+        except Exception:
+            return 0.0
+        return min(1.0, found / len(values))
+
+    best: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for a, b in combinations(sources, 2):
+        for ca in candidates[a.id]:
+            for cb in candidates[b.id]:
+                shared = ca["sig"] & cb["sig"]
+                va, vb = sample(ca), sample(cb)
+                if not va or not vb:
+                    continue
+                numeric = _numeric_only(va) and _numeric_only(vb)
+                if not shared:
+                    # sans nom commun, seuls des codes non numériques peuvent servir de preuve
+                    local = {normalize_key(v) for v in va} & {normalize_key(v) for v in vb}
+                    if numeric or not local:
+                        continue
+                overlap = max(coverage(va, cb), coverage(vb, ca))
+                if overlap < MIN_OVERLAP:
+                    continue
+                name_match = bool(shared)
+                strong_values = overlap >= 0.9 and not numeric
+                if not (name_match or strong_values):
+                    continue
+                confidence = round(0.6 * overlap + 0.4 * (1.0 if name_match else 0.0), 2)
+                pair = (a.id, ca["container"], b.id, cb["container"])
+                if pair in best and best[pair]["confidence"] >= confidence:
+                    continue
+                best[pair] = {
+                    "entity": sorted(shared)[0] if shared else singular(ca["container"].lower()),
+                    "left": {"source": a.id, "container": ca["container"], "key": ca["key"]},
+                    "right": {"source": b.id, "container": cb["container"], "key": cb["key"]},
+                    "status": "suggested",
+                    "source": "auto",
+                    "confidence": confidence,
+                    "evidence": {
+                        "overlap": round(overlap, 2),
+                        "sampled_values": min(len(va), len(vb)),
+                        "names_match": name_match,
+                        "shared_words": sorted(shared),
+                        "numeric_keys": numeric,
+                    },
+                }
+    return sorted(best.values(), key=lambda m: -m["confidence"])
+
+
+def _mapping_matches_docs(m: dict[str, Any], sources: dict[str, Source]) -> bool:
+    for side in (m["left"], m["right"]):
+        source = sources.get(side["source"])
+        if not source:
+            return False
+        container = next((c for c in source.containers() if c.get("name") == side["container"]), None)
+        if not container:
+            return False
+        names = {x.get("name") for x in (container.get("columns") or container.get("fields") or [])}
+        if side["key"] not in names:
+            return False
+    return True
+
+
+def refresh_mappings() -> list[dict[str, Any]]:
+    """Recalcule les suggestions en conservant les choix de l'utilisateur
+    (manuels, confirmés ou rejetés) tant qu'ils restent valides."""
+    sources = {s.id: s for s in list_sources() if s.is_ready()}
+    kept = [m for m in load_all_mappings()
+            if (m.get("source") == "manual" or m.get("status") in ("confirmed", "rejected"))
+            and _mapping_matches_docs(m, sources)]
+    suggestions = [s for s in suggest_mappings(list(sources.values())) if not any(same_link(s, k) for k in kept)]
+    mappings = kept + suggestions
+    save_mappings(mappings)
+    return mappings
+
+
+def save_user_mappings(mappings: Any) -> list[dict[str, Any]]:
+    """Remplace les correspondances par celles de l'utilisateur (après vérification
+    contre la documentation des sources)."""
+    if not isinstance(mappings, list):
+        raise ValueError("Les correspondances doivent être une liste.")
+    sources = {s.id: s for s in list_sources()}
+    cleaned = []
+    for index, m in enumerate(mappings, start=1):
+        if not isinstance(m, dict) or not mapping_is_valid(m):
+            raise ValueError(f"Correspondance {index} incomplète : left/right.source, container et key sont requis, "
+                             "sur deux sources différentes.")
+        if not _mapping_matches_docs(m, sources):
+            raise ValueError(f"Correspondance {index} : source, table/collection ou colonne/champ introuvable.")
+        normalize = m.get("normalize") or None
+        if normalize is not None and normalize not in NORMALIZE_MODES:
+            raise ValueError(f"Correspondance {index} : normalisation inconnue {normalize!r}.")
+        status = m.get("status", "confirmed")
+        if status not in ("confirmed", "suggested", "rejected"):
+            raise ValueError(f"Correspondance {index} : statut invalide {status!r}.")
+        cleaned.append({
+            "entity": str(m.get("entity") or m["left"]["container"]),
+            "left": {k: m["left"][k] for k in ("source", "container", "key")},
+            "right": {k: m["right"][k] for k in ("source", "container", "key")},
+            "status": status,
+            "source": "manual" if m.get("source") != "auto" else "auto",
+            **({"confidence": m["confidence"]} if "confidence" in m else {}),
+            **({"evidence": m["evidence"]} if "evidence" in m else {}),
+            **({"normalize": normalize} if normalize else {}),
+        })
+    save_mappings(cleaned)
+    return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Démarrage : migration de l'ancien format, démo
+# ---------------------------------------------------------------------------
+
+def migrate_legacy() -> bool:
+    """Ancien espace de travail (une SQLite + un MongoDB) -> registre de sources. Une seule fois."""
+    if registry_exists():
+        return False
+    ids: dict[str, str] = {}
+    if LEGACY_SQLITE_DB.exists():
+        ids["sqlite"] = add_source("SQLite", "sqlite", {"path": "sqlite/data.db"}).id
+    conn = load_json(LEGACY_MONGO_CONNECTION, {})
+    if isinstance(conn, dict) and conn.get("uri") and conn.get("database"):
+        ids["mongodb"] = add_source("MongoDB", "mongodb", {"uri": conn["uri"], "database": conn["database"]}).id
+    elif LEGACY_MONGO_DATA.exists():
+        ids["mongodb"] = add_source("MongoDB (export)", "mongodb", {"file": "mongodb/data.json"}).id
+    if not ids:
+        return False
+    save_mappings(load_all_mappings(ids))
+    analyze_workspace()
+    return True
+
+
+def bootstrap_demo(spec_path: str | None, wait_s: float = 120) -> None:
+    """Enregistre les sources décrites dans `spec_path` (démo) si le registre est vide.
+    Les serveurs peuvent encore démarrer : on réessaie l'analyse jusqu'à `wait_s` secondes."""
+    if not spec_path or (registry_exists() and list_sources()):
+        return
+    spec_file = Path(spec_path)
+    if not spec_file.exists():
+        return
+    bootstrap_state.update(running=True, message="Enregistrement des sources de démonstration…")
+    try:
+        spec = json.loads(spec_file.read_text(encoding="utf-8"))
+        added = [add_source(s.get("name", s["id"]), s["kind"], s.get("config", {}), source_id=s["id"])
+                 for s in spec.get("sources", [])]
+        deadline = time.monotonic() + wait_s
+        pending = list(added)
+        while pending and time.monotonic() < deadline:
+            for source in list(pending):
+                try:
+                    analyze_source(source)
+                    pending.remove(source)
+                except (DataSourceUnavailable, ValueError):
+                    pass
+            if pending:
+                bootstrap_state["message"] = f"En attente de {', '.join(s.name for s in pending)}…"
+                time.sleep(3)
+        mappings_file = spec.get("mappings_file")
+        if mappings_file:
+            path = (spec_file.parent / mappings_file).resolve()
+            try:
+                save_user_mappings(load_json(path, {}).get("mappings", []))
+            except ValueError as exc:
+                bootstrap_state["message"] = f"Correspondances de démo ignorées : {exc}"
+        refresh_mappings()
+        reset_index()
+        bootstrap_state["message"] = None if not pending else \
+            f"Sources non analysées (injoignables) : {', '.join(s.name for s in pending)}. Utilisez « Réanalyser »."
+    finally:
+        bootstrap_state["running"] = False
+
+
+def startup() -> None:
+    """Migration éventuelle puis démo (en arrière-plan, pour ne pas bloquer le démarrage de l'API)."""
+    def run() -> None:
+        try:
+            if not migrate_legacy():
+                bootstrap_demo(os.getenv("DATATALK_BOOTSTRAP_SOURCES"))
+        except Exception as exc:   # le démarrage de l'API ne doit jamais échouer pour autant
+            bootstrap_state.update(running=False, message=f"Initialisation des sources impossible : {exc}")
+    threading.Thread(target=run, name="datatalk-startup", daemon=True).start()

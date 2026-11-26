@@ -1,4 +1,4 @@
-"""Description du schéma pour les prompts des agents (SQL, MongoDB, planificateur).
+"""Description du schéma des sources pour les prompts des agents (requêtes, routeur, planificateur).
 
 Chaque colonne / champ est décrit avec son type ET, quand c'est utile, ses
 valeurs EXACTES : l'énumération complète pour une colonne à peu de valeurs
@@ -12,7 +12,7 @@ import json
 import re
 from typing import Any
 
-from .catalog_tools import load_database_docs
+from ..sources.registry import Source, ready_sources
 
 # Colonnes dont on n'envoie jamais d'exemples au LLM (données personnelles / secrets).
 _PRIVATE_TOKENS = {"email", "mail", "phone", "tel", "telephone", "password", "passwd", "motdepasse",
@@ -42,25 +42,40 @@ def describe_field(name: str, type_: str, sample_values: list[Any] | None = None
     return base
 
 
-def sql_schema_summary(lang: str = "fr") -> str:
-    docs = load_database_docs("sqlite")
+def schema_summary(source: Source, lang: str = "fr") -> str:
+    """Tables (ou collections) d'UNE source, avec colonnes typées et valeurs exactes."""
     lines = []
-    for table in docs.get("tables", []):
-        columns = ", ".join(
+    for item in source.containers():
+        cols = item.get("columns") or item.get("fields") or []
+        described = ", ".join(
             describe_field(c.get("name", ""), c.get("type", "unknown"), c.get("sample_values"), c.get("distinct_values"), lang)
-            for c in table.get("columns", [])
+            for c in cols
         )
-        lines.append(f"- {table.get('name', '')}({columns})")
-    return "\n".join(lines) if lines else ("No table documented." if lang == "en" else "Aucune table documentée.")
+        lines.append(f"- {item.get('name', '')}({described})")
+    if lines:
+        return "\n".join(lines)
+    if source.family == "sql":
+        return "No table documented." if lang == "en" else "Aucune table documentée."
+    return "No collection documented." if lang == "en" else "Aucune collection documentée."
 
 
-def mongo_schema_summary(lang: str = "fr") -> str:
-    docs = load_database_docs("mongodb")
-    lines = []
-    for collection in docs.get("collections", []):
-        fields = ", ".join(
-            describe_field(f.get("name", ""), f.get("type", "unknown"), f.get("sample_values"), f.get("distinct_values"), lang)
-            for f in collection.get("fields", [])
-        )
-        lines.append(f"- {collection.get('name', '')}({fields})")
-    return "\n".join(lines) if lines else ("No collection documented." if lang == "en" else "Aucune collection documentée.")
+def source_header(source: Source) -> str:
+    """Ligne d'identification d'une source pour les prompts : id, nom, moteur."""
+    noun = "tables" if source.family == "sql" else "collections"
+    return f"Source « {source.id} » — {source.name} ({source.label}, {len(source.containers())} {noun})"
+
+
+def catalog_summary(sources: list[Source] | None = None, detailed: bool = False) -> str:
+    """Toutes les sources : en-tête, puis tables/collections (noms de colonnes seulement,
+    ou description complète avec `detailed`). Utilisé par le routeur et le planificateur."""
+    blocks = []
+    for source in (sources if sources is not None else ready_sources()):
+        if detailed:
+            body = schema_summary(source)
+        else:
+            body = "\n".join(
+                f"- {c.get('name', '')}({', '.join(x.get('name', '') for x in (c.get('columns') or c.get('fields') or []))})"
+                for c in source.containers()
+            )
+        blocks.append(f"{source_header(source)}\n{body}")
+    return "\n\n".join(blocks) or "Aucune source de données."

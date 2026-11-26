@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/root/.cache/huggingface
+
+WORKDIR /app
+
+# torch en version CPU, dans sa propre couche (même version que requirements.txt) : évite plusieurs Go
+# de bibliothèques CUDA inutiles, et n'est pas réinstallé à chaque modification de requirements.txt.
+RUN pip install "torch==2.14.0" --index-url https://download.pytorch.org/whl/cpu
+
+COPY requirements.txt /tmp/requirements.txt
+RUN grep -viE '^(torch|colorama)==' /tmp/requirements.txt > /tmp/req.txt \
+ && pip install -r /tmp/req.txt
+
+COPY backend ./backend
+# data/ (sources, mots de passe, documentation) n'est PAS copié dans l'image : il est monté (volume).
+
+EXPOSE 8000
+CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

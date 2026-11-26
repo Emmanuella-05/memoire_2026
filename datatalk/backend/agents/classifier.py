@@ -1,89 +1,111 @@
-"""Agent classifieur : détermine quelle(s) source(s) de données interroger.
+"""Agent routeur : détermine quelle(s) source(s) de données interroger.
 
-Premier nœud du graphe. Regarde le catalogue (tables SQLite, collections
-MongoDB, correspondances) et la question de l'utilisateur pour décider de la route :
-- "sql"     -> seule sql_agent doit s'exécuter
-- "mongo"   -> seule mongo_agent doit s'exécuter
-- "hybrid"  -> la question a besoin des DEUX bases ET une correspondance du
-               catalogue permet de les relier ; join_planner vérifie ensuite
-               la relation, puis sql_agent, mongo_agent et result_merger s'exécutent
+Premier nœud du graphe. Il reçoit le catalogue de TOUTES les sources prêtes
+(id, moteur, tables ou collections et leurs colonnes) et les correspondances
+confirmées entre sources, puis choisit :
+  - UNE source  -> l'agent de requête de cette source répond seul ;
+  - PLUSIEURS   -> le planificateur découpe la question en une chaîne d'étapes.
 
-Si le modèle ne rend pas une réponse exploitable, on ne devine pas : le
-nœud renvoie une erreur explicite (state['error']) traitée par result_merger.
+S'il n'y a qu'une source, aucune décision à prendre : pas d'appel au LLM.
+Si le modèle ne rend pas une réponse exploitable, on ne devine pas : le nœud
+renvoie une erreur explicite (state['error']) traitée par result_merger.
 """
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from ..llm import claude_json
-from ..tools.catalog_tools import (
-    DataSourceUnavailable,
-    available_sources,
-    load_database_docs,
-    mapping_context,
-)
+from ..sources.registry import ready_sources
+from ..tools.catalog_tools import DataSourceUnavailable, describe_mapping, load_mappings
+from ..tools.schema_tools import catalog_summary
 
-Source = Literal["sql", "mongo", "hybrid"]
+MAX_SOURCES_PER_QUESTION = 4
 
-SYSTEM_PROMPT = """Tu es le classifieur du système DataTalk.
-Tu dois décider quelle(s) base(s) de données interroger pour répondre à la
-question de l'utilisateur :
-- "sql"    : la réponse se trouve uniquement dans SQLite
-- "mongo"  : la réponse se trouve uniquement dans MongoDB
-- "hybrid" : la réponse exige de COMBINER des données de SQLite ET de MongoDB.
+SYSTEM_PROMPT = """Tu es le routeur du système DataTalk.
+Plusieurs bases de données (« sources ») sont disponibles : SQLite, PostgreSQL,
+MySQL ou MongoDB. Pour chacune, on te donne son identifiant, son moteur et ses
+tables ou collections avec leurs colonnes. On te donne aussi les correspondances
+(clés communes) qui relient deux sources.
 
-Règle stricte : choisis "hybrid" uniquement si la question a réellement besoin
-des deux bases ET qu'une des correspondances listées permet de les relier.
-Une question qui semble toucher deux bases mais pour laquelle aucune
-correspondance ne les relie reste "hybrid" (le système expliquera qu'il ne sait
-pas relier les données) ; n'invente jamais de correspondance.
+Commence par le type de question (« mode ») :
+- "donnees" : la question demande des VALEURS calculées dans les bases (un nombre, une liste,
+  un classement, un total, une moyenne...) ; il faudra exécuter des requêtes ;
+- "catalogue" : la question porte sur les données DISPONIBLES elles-mêmes, pas sur leurs valeurs
+  (quelles bases ou tables existent, que contient une base, quels indicateurs ou KPI on peut
+  calculer, quelles questions on peut poser, comment les bases sont reliées...) ; on y répond
+  à partir de la description des sources, sans requête.
+
+Puis choisis la ou les sources NÉCESSAIRES :
+- une seule source si toutes les informations utiles s'y trouvent (cas le plus fréquent) ;
+- plusieurs sources seulement si la question combine des informations rangées
+  dans des sources différentes (au plus 4) ;
+- n'ajoute jamais une source « au cas où » ;
+- en mode "catalogue", cite les sources concernées par la question (toutes si elle porte sur l'ensemble).
 
 Réponds STRICTEMENT avec un JSON de la forme :
-{"source": "sql" | "mongo" | "hybrid", "reason": "<justification courte>"}
+{"mode": "donnees" | "catalogue", "sources": ["<id de source>", ...], "reason": "<justification courte>"}
 Aucun texte hors de ce JSON."""
 
 
-def _catalog_summary() -> str:
-    sqlite_docs = load_database_docs("sqlite")
-    mongo_docs = load_database_docs("mongodb")
-    tables = [
-        f"{t.get('name', '')}({', '.join(c.get('name', '') for c in t.get('columns', []))})"
-        for t in sqlite_docs.get("tables", [])
-    ]
-    collections = [
-        f"{c.get('name', '')}({', '.join(f.get('name', '') for f in c.get('fields', []))})"
-        for c in mongo_docs.get("collections", [])
-    ]
-    return (
-        f"Tables SQLite: {'; '.join(tables) or 'aucune'}\n"
-        f"Collections MongoDB: {'; '.join(collections) or 'aucune'}\n"
-        f"Correspondances SQL ↔ MongoDB:\n{mapping_context()}"
-    )
+def _match_source(value: Any, ids: dict[str, str]) -> str | None:
+    """Accepte l'id exact, ou le nom / l'id écrit avec d'autres majuscules."""
+    if not isinstance(value, str):
+        return None
+    return ids.get(value.strip().lower())
 
 
-def classify(question: str) -> dict[str, Any]:
-    """Retourne {"source": ..., "reason": ...} ; lève ValueError si la réponse du
-    modèle reste inexploitable après une relance (LLMError si l'API est indisponible)."""
-    prompt = f"{_catalog_summary()}\n\nQuestion: {question}"
-    parsed = claude_json(prompt, system=SYSTEM_PROMPT, max_tokens=200)
-    source = parsed.get("source")
-    if source not in ("sql", "mongo", "hybrid"):
-        raise ValueError(f"Source inattendue renvoyée par le classifieur : {source!r}")
-    return {"source": source, "reason": str(parsed.get("reason", ""))}
+def route(question: str) -> dict[str, Any]:
+    """Retourne {"sources": [...], "reason": ...} ; lève ValueError si la réponse du modèle
+    reste inexploitable (LLMError si l'API est indisponible)."""
+    sources = ready_sources()
+    ids = {s.id.lower(): s.id for s in sources} | {s.name.lower(): s.id for s in sources}
+    active = {s.id for s in sources}
+    usable = [m for m in load_mappings() if m["left"]["source"] in active and m["right"]["source"] in active]
+    mappings = "\n".join(f"- {describe_mapping(m)}" for m in usable) or "Aucune correspondance confirmée."
+    prompt = f"Sources :\n\n{catalog_summary(sources)}\n\nCorrespondances confirmées :\n{mappings}\n\nQuestion : {question}"
+    parsed = claude_json(prompt, system=SYSTEM_PROMPT, max_tokens=300)
+    mode = str(parsed.get("mode", "donnees")).strip().lower()
+    mode = "catalogue" if mode.startswith("catalog") else "donnees"
+    raw = parsed.get("sources")
+    if isinstance(raw, str):
+        raw = [raw]
+    if mode == "catalogue" and not raw:
+        raw = [s.id for s in sources]          # question sur l'ensemble des données disponibles
+    if not isinstance(raw, list):
+        raise ValueError(f"Réponse inattendue du routeur : {parsed!r}")
+    chosen: list[str] = []
+    for value in raw:
+        source_id = _match_source(value, ids)
+        if source_id is None:
+            raise ValueError(f"Le routeur a cité une source inconnue : {value!r}")
+        if source_id not in chosen:
+            chosen.append(source_id)
+    if not chosen:
+        raise ValueError("Le routeur n'a choisi aucune source.")
+    if mode == "donnees" and len(chosen) > MAX_SOURCES_PER_QUESTION:
+        raise ValueError(f"Le routeur a choisi {len(chosen)} sources (au plus {MAX_SOURCES_PER_QUESTION}).")
+    return {"mode": mode, "sources": chosen, "reason": str(parsed.get("reason", ""))}
 
 
 def classifier_node(state: dict[str, Any]) -> dict[str, Any]:
-    """Nœud LangGraph : lit state['question'], écrit source/classifier_reason
-    (ou error si la question n'a pas pu être classée)."""
-    sources = available_sources()
+    """Nœud LangGraph : lit state['question'], écrit route (sources choisies) et, pour
+    une seule source, directement le plan à une étape ; ou error si le routage échoue."""
+    sources = ready_sources()
     if not sources:
-        raise DataSourceUnavailable("Aucune donnée importée : chargez une base SQLite et/ou des données MongoDB.")
+        raise DataSourceUnavailable("Aucune source de données active et prête : ajoutez ou activez une base (SQLite, PostgreSQL, "
+                                    "MySQL ou MongoDB) dans « Sources de données ».")
     if len(sources) == 1:
-        # Une seule source importée : aucune décision à prendre, pas d'appel au LLM.
-        return {"source": sources[0], "classifier_reason": "Une seule source de données est disponible."}
-    try:
-        result = classify(state["question"])
-    except ValueError as exc:
-        return {"error": f"Impossible de déterminer quelle base interroger : {exc}"}
-    return {"source": result["source"], "classifier_reason": result["reason"]}
+        result = {"mode": "donnees", "sources": [sources[0].id], "reason": "Une seule source de données est disponible."}
+    else:
+        try:
+            result = route(state["question"])
+        except ValueError as exc:
+            return {"error": f"Impossible de déterminer quelle base interroger : {exc}"}
+    update: dict[str, Any] = {"route": result}
+    if result.get("mode") == "catalogue":
+        return update                          # réponse à partir de la description des sources (catalog_agent)
+    if len(result["sources"]) == 1:
+        update["plan"] = {"steps": [{"source": result["sources"][0], "question": state["question"],
+                                     "in": None, "out": None}], "decomposed": False}
+    return update

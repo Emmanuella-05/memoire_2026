@@ -1,100 +1,97 @@
-"""Agent join planner : s'exécute seulement quand le classifieur a choisi
-"hybrid". Il fait deux choses :
+"""Agent planificateur : s'exécute quand le routeur a choisi PLUSIEURS sources.
 
-1. choisit la correspondance du catalogue (tools/catalog_tools.py) qui relie
-   SQLite et MongoDB (la clé commune) ;
-2. DÉCOMPOSE la question en deux sous-questions dépendantes, une par source, et
-   fixe l'ordre : la source qui porte les conditions de filtrage est interrogée
-   en premier et retourne les identifiants ; la seconde répond ensuite pour ces
-   seuls identifiants (injectés par le code, voir tools/hybrid_tools.py).
+Il DÉCOMPOSE la question en une chaîne de 2 à 4 étapes dépendantes, chacune
+traitée par UNE source :
+  - chaque étape (sauf la dernière) applique ses conditions et transmet les
+    identifiants des entités retenues (clé d'une correspondance CONFIRMÉE) ;
+  - l'étape suivante ne travaille que sur ces identifiants (injectés par le code,
+    voir tools/hybrid_tools.py), applique ses propres conditions, et ainsi de suite ;
+  - la dernière étape répond à la question (liste, comptage, agrégation...).
 
-Une question « hybride » n'est exécutée que si l'on sait comment relier les
-données. Sinon, aucune requête n'est lancée : join_error explique pourquoi.
-Si le modèle ne produit pas de décomposition exploitable, on retombe sur
-l'ancien comportement (la question entière envoyée aux deux agents, jointure
-en mémoire) : `decomposed` vaut alors False.
+Le code vérifie le plan : sources connues, et deux étapes consécutives reliées par
+une correspondance confirmée. Sinon, on redemande une fois au modèle en lui disant
+ce qui ne va pas ; si l'échec persiste, aucune requête n'est lancée (join_error).
 """
 
 from __future__ import annotations
 
+import re
+from collections import deque
 from typing import Any
 
 from ..llm import claude_json
-from ..tools.catalog_tools import load_mappings
-from ..tools.schema_tools import mongo_schema_summary, sql_schema_summary
+from ..sources.registry import get_source, ready_sources
+from ..tools.catalog_tools import describe_mapping, load_all_mappings, load_mappings, mapping_is_valid
+from ..tools.rag_tools import context as rag_context
+from ..tools.schema_tools import catalog_summary
 
+MAX_STEPS = 4
+PLAN_FAILED = ("Je n'ai pas réussi à découper cette question en étapes reliées entre les bases. Reformulez-la "
+               "plus précisément (quelles données, sur quelles bases), ou utilisez un modèle plus puissant : les "
+               "petits modèles locaux planifient mal les questions sur plusieurs bases. Le détail est dans la "
+               "traçabilité.")
 MAX_SUBQUESTION_CHARS = 600
 
-SYSTEM_PROMPT = """Tu es le planificateur de requêtes hybrides de DataTalk.
-Une question hybride a besoin de DEUX sources : SQLite (tables) et MongoDB
-(collections). On te donne le schéma des deux sources (avec les valeurs exactes
-des colonnes catégorielles), la liste numérotée des correspondances connues
-(clé commune entre une table SQLite et une collection MongoDB) et la question.
+SYSTEM_PROMPT = """Tu es le planificateur multi-bases de DataTalk.
+La question a besoin de PLUSIEURS sources de données (SQLite, PostgreSQL, MySQL, MongoDB).
+On te donne le schéma de chaque source (avec les valeurs exactes des colonnes
+catégorielles), la liste numérotée des correspondances (clé commune entre une table
+ou collection d'une source et une table ou collection d'une autre source) et la question.
 
-Décompose la question en DEUX étapes dépendantes, chacune traitée par UNE seule
-source :
-- "first" : la source interrogée en premier, celle qui contient les CONDITIONS
-  qui restreignent les entités (ex. « tickets de telle catégorie », « clients de
-  telle ville »). Sa sous-question demande uniquement les identifiants (la clé de
-  la correspondance choisie) des entités concernées ; n'écris pas « distincts » :
-  les doublons sont éliminés automatiquement.
-- l'autre source répond ensuite au reste de la question, pour les seules entités
-  sélectionnées par la première. Les identifiants lui sont fournis automatiquement :
-  ne les mentionne pas et n'écris aucun identifiant dans les sous-questions.
+Décompose la question en une CHAÎNE de 2 à 4 étapes dépendantes, chacune traitée
+par UNE seule source :
+- l'étape 1 est la source qui porte les CONDITIONS les plus restrictives (ex. « tickets
+  de telle catégorie », « clients de telle ville ») ; elle sélectionne les entités concernées ;
+- chaque étape transmet à la suivante les identifiants des entités retenues, par une
+  correspondance (« link » = numéro de la correspondance qui relie la source de cette
+  étape à la source de l'étape suivante) ; les identifiants sont transmis AUTOMATIQUEMENT :
+  ne les mentionne jamais et n'écris aucun identifiant ;
+- chaque étape suivante ne travaille que sur ces entités et ajoute ses propres conditions ;
+- la DERNIÈRE étape répond à la question (liste, comptage, agrégation...) ; elle n'a pas de « link ».
 
 Règles pour chaque sous-question :
-- autonome et complète ; elle ne parle que de tables/collections/colonnes/champs
-  de SA source, jamais de ceux de l'autre source ;
-- elle reprend les valeurs exactes de la question, orthographiées comme dans le schéma.
-- Si join_type vaut "left" (toutes les entités SQLite, même sans données MongoDB),
-  "first" doit valoir "sql".
-- Choisis la correspondance dont l'entité (la clé) et les tables sont celles dont parle la question ;
-  entre deux candidates, préfère la confirmée ou celle de plus forte confiance. Ne choisis jamais une
-  correspondance dont la clé désigne une autre entité que celle reliée par la question.
-- join_type : "inner" (par défaut, seules les entités présentes dans les deux
-  sources) ou "left".
+- autonome et complète ; elle ne parle que des tables/collections/colonnes de SA source ;
+- elle reprend les valeurs exactes de la question, orthographiées comme dans le schéma ;
+- une étape intermédiaire demande les identifiants (la clé de la correspondance suivante) ;
+  n'écris pas « distincts » : les doublons sont éliminés automatiquement ;
+- applique les règles métier fournies et écris-les dans la sous-question concernée
+  (ex. « chiffre d'affaires hors commandes annulées »).
 
-Exemple. Correspondance : 1. clients: SQLite clients(client_id) -> MongoDB incidents(client_id).
+Exemple (2 étapes). Correspondance 1 : client : crm.clients(client_id) ↔ sav.incidents(client_id).
 Question : « Combien de clients par ville ont signalé un colis perdu ? »
-Réponse : {"mapping": 1, "join_type": "inner", "first": "mongo",
-"mongo_question": "Identifiants (client_id) des clients ayant au moins un incident de type perdu",
-"sql_question": "Nombre de clients par ville, du plus grand au plus petit"}
+{"steps": [
+  {"source": "sav", "question": "Identifiants (client_id) des clients ayant au moins un incident de type perdu", "link": 1},
+  {"source": "crm", "question": "Nombre de clients par ville, du plus grand au plus petit"}]}
 
-Autre exemple, dans l'ordre inverse. Correspondance : 1. produits: SQLite articles(ref) -> MongoDB retours(ref).
-Question : « Combien de retours par motif pour les articles de la catégorie jouets ? »
-Réponse : {"mapping": 1, "join_type": "inner", "first": "sql",
-"sql_question": "Références (ref) des articles de la catégorie jouets",
-"mongo_question": "Nombre de retours par motif"}
-Ici le filtre (catégorie) est dans SQLite, donc SQLite passe en premier.
+Exemple (3 étapes). Correspondances : 1 : commande : ventes.commandes(commande_id) ↔ logistique.retours(commande_id) ;
+2 : produit : logistique.retours(produit_id) ↔ catalogue.produits(produit_id).
+Question : « Combien de produits par catégorie ont été retournés cassés par des clients lyonnais ? »
+{"steps": [
+  {"source": "ventes", "question": "Identifiants (commande_id) des commandes passées par des clients de Lyon", "link": 1},
+  {"source": "logistique", "question": "Identifiants (produit_id) des produits retournés pour le motif casse", "link": 2},
+  {"source": "catalogue", "question": "Nombre de produits par catégorie, du plus grand au plus petit"}]}
+
+MODE COMBINAISON. La chaîne ci-dessus FILTRE une base selon une autre. Si la réponse doit au
+contraire RÉUNIR DES VALEURS venant de plusieurs bases (une mesure d'une base regroupée ou comparée
+selon un attribut d'une autre base), ajoute au JSON un champ "combine" qui décrit le calcul final.
+Dans ce mode :
+- chaque étape renvoie la clé de liaison ET les valeurs utiles au calcul, de préférence agrégées
+  par entité (« nombre de tickets par client_id », « niveau de fidélité de chaque client_id ») ;
+- aucune étape ne fait le calcul final : le code réunit les résultats puis applique "combine" ;
+- si le calcul final est une MOYENNE, l'étape qui porte la mesure renvoie la SOMME et le NOMBRE par entité
+  (jamais une moyenne par entité) : la moyenne finale est alors somme totale / nombre total.
+Exemple. Correspondance 1 : client : sav.tickets(client_id) ↔ crm.clients(client_id).
+Question : « Combien de tickets SAV y a-t-il pour chaque niveau de fidélité ? »
+{"steps": [
+  {"source": "sav", "question": "Nombre de tickets SAV par client (client_id, nombre de tickets)", "link": 1},
+  {"source": "crm", "question": "Niveau de fidélité de chaque client (client_id, niveau)"}],
+ "combine": "Somme du nombre de tickets par niveau de fidélité, du plus grand au plus petit"}
+N'utilise "combine" que si c'est nécessaire : une question qui filtre seulement n'en a pas besoin.
 
 Réponds STRICTEMENT avec un JSON de la forme :
-{"mapping": <numéro>, "join_type": "inner" | "left", "first": "sql" | "mongo",
- "sql_question": "<sous-question SQL>", "mongo_question": "<sous-question MongoDB>"}
+{"steps": [{"source": "<id>", "question": "<sous-question>", "link": <numéro>}, ..., {"source": "<id>", "question": "<sous-question>"}],
+ "combine": "<calcul final, seulement en mode combinaison>"}
 Aucun texte hors de ce JSON."""
-
-
-def _plan(mapping: dict[str, Any], question: str, how: str = "inner", first: str = "sql",
-          sql_question: str | None = None, mongo_question: str | None = None,
-          decomposed: bool = False, plan_note: str | None = None,
-          planner_output: Any = None) -> dict[str, Any]:
-    plan = {
-        "entity": mapping.get("entity"),
-        "sqlite_table": mapping["sqlite"]["table"],
-        "sqlite_key": mapping["sqlite"]["key"],
-        "mongo_collection": mapping["mongodb"]["collection"],
-        "mongo_key": mapping["mongodb"]["key"],
-        "how": how,
-        "status": mapping.get("status"),
-        "confidence": mapping.get("confidence"),
-        "decomposed": decomposed,
-        "first": first,
-        "sql_question": sql_question or question,
-        "mongo_question": mongo_question or question,
-    }
-    if plan_note:   # pourquoi la décomposition n'a pas pu être établie (affiché dans la traçabilité)
-        plan["plan_note"] = plan_note
-        plan["planner_output"] = str(planner_output)[:500]
-    return plan
 
 
 def _text(value: Any) -> str | None:
@@ -103,100 +100,165 @@ def _text(value: Any) -> str | None:
     return None
 
 
-def _source(value: Any) -> str | None:
-    """Accepte les variantes que le modèle écrit naturellement : « MongoDB », « SQLite »..."""
-    if not isinstance(value, str):
-        return None
-    name = value.strip().lower()
-    if name in ("sql", "sqlite", "sql_agent"):
-        return "sql"
-    if name in ("mongo", "mongodb", "mongo_agent"):
-        return "mongo"
+def _side_for(mapping: dict[str, Any], source_id: str) -> dict[str, str] | None:
+    for name in ("left", "right"):
+        if mapping[name]["source"] == source_id:
+            return {"container": mapping[name]["container"], "key": mapping[name]["key"]}
     return None
 
 
-def _interpret(parsed: dict[str, Any], count: int) -> dict[str, Any]:
-    """Extrait la décomposition d'une réponse du modèle ; `problems` liste ce qui manque."""
+def _connected(sources: list[str], mappings: list[dict[str, Any]]) -> bool:
+    """Les sources choisies sont-elles reliées entre elles par des correspondances (directement ou non) ?"""
+    graph: dict[str, set[str]] = {}
+    for m in mappings:
+        a, b = m["left"]["source"], m["right"]["source"]
+        graph.setdefault(a, set()).add(b)
+        graph.setdefault(b, set()).add(a)
+    seen, queue = {sources[0]}, deque([sources[0]])
+    while queue:
+        for nxt in graph.get(queue.popleft(), ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
+    return all(s in seen for s in sources)
+
+
+def _unconfirmed_hint(sources: list[str]) -> str:
+    """Correspondances proposées (non confirmées) entre les sources choisies, à confirmer."""
+    pending = [m for m in load_all_mappings()
+               if mapping_is_valid(m) and m.get("status") == "suggested"
+               and m["left"]["source"] in sources and m["right"]["source"] in sources]
+    if not pending:
+        return (" Aucune correspondance n'est proposée entre ces bases : ajoutez-en une à la main "
+                "(section Correspondances).")
+    listed = " ; ".join(describe_mapping(m) for m in pending[:5])
+    return f" Correspondances proposées, à confirmer si elles sont justes : {listed}."
+
+
+def _words(text: str | None) -> set[str]:
+    return {w for w in re.split(r"[^a-z0-9_]+", (text or "").lower()) if len(w) > 2}
+
+
+def _best_by_columns(candidates: list[dict[str, Any]], step: dict[str, Any], nxt: dict[str, Any]) -> dict[str, Any] | None:
+    """Plusieurs correspondances possibles entre deux bases : on garde celle dont les tables / collections ont le
+    plus de colonnes (ou un nom) citées dans les deux sous-questions, si elle est la seule en tête."""
+    words = _words(step.get("question")) | _words(nxt.get("question"))
+    scores = []
+    for m in candidates:
+        score = 0
+        for side in (m["left"], m["right"]):
+            try:
+                container = next((c for c in get_source(side["source"]).containers()
+                                  if c.get("name") == side["container"]), {})
+            except Exception:
+                container = {}
+            cols = {str(f.get("name", "")).lower() for f in (container.get("columns") or container.get("fields") or [])}
+            score += len((cols - {side["key"].lower()}) & words)
+            score += 2 if _words(side["container"].replace("_", " ")) & words else 0
+        scores.append(score)
+    best = max(scores, default=0)
+    return candidates[scores.index(best)] if best > 0 and scores.count(best) == 1 else None
+
+
+def _interpret(parsed: dict[str, Any], mappings: list[dict[str, Any]], known: set[str]) -> tuple[list[dict], list[str]]:
+    """Extrait et VÉRIFIE la chaîne d'étapes ; retourne (étapes, problèmes)."""
     problems: list[str] = []
-    try:
-        number: int | None = int(parsed.get("mapping", 1 if count == 1 else 0))
-    except (TypeError, ValueError):
-        number = None
-    if number is None or not 1 <= number <= count:
-        if count == 1:
-            number = 1
-        else:
+    raw = parsed.get("steps")
+    if not isinstance(raw, list) or not raw:
+        return [], ["champ « steps » absent ou vide"]
+    if len(raw) > MAX_STEPS:
+        problems.append(f"{len(raw)} étapes : {MAX_STEPS} au maximum")
+    steps: list[dict[str, Any]] = []
+    for i, item in enumerate(raw[:MAX_STEPS], start=1):
+        if not isinstance(item, dict):
+            problems.append(f"étape {i} : objet attendu")
+            continue
+        source = item.get("source")
+        source = next((k for k in known if isinstance(source, str) and k.lower() == source.strip().lower()), None)
+        question = _text(item.get("question"))
+        if not source:
+            problems.append(f"étape {i} : source inconnue ({item.get('source')!r}) ; sources valides : {', '.join(sorted(known))}")
+        if not question:
+            problems.append(f"étape {i} : « question » manquante")
+        steps.append({"source": source, "question": question, "link": item.get("link"), "in": None, "out": None})
+    for i, step in enumerate(steps[:-1], start=1):
+        nxt = steps[i]
+        if not step["source"] or not nxt["source"]:
+            continue
+        try:
+            number: int | None = int(step["link"])
+        except (TypeError, ValueError):
             number = None
-            problems.append("numéro de correspondance (« mapping ») invalide")
-    how = parsed.get("join_type")
-    how = how.strip().lower() if isinstance(how, str) and how.strip().lower() in ("inner", "left") else "inner"
-    first = _source(parsed.get("first"))
-    if not first:
-        problems.append("champ « first » absent ou invalide (attendu : \"sql\" ou \"mongo\")")
-    sql_q, mongo_q = _text(parsed.get("sql_question")), _text(parsed.get("mongo_question"))
-    if not sql_q:
-        problems.append("« sql_question » manquante")
-    if not mongo_q:
-        problems.append("« mongo_question » manquante")
-    return {"number": number, "how": how, "first": first, "sql_q": sql_q, "mongo_q": mongo_q, "problems": problems}
+        mapping = mappings[number - 1] if number and 1 <= number <= len(mappings) else None
+        if not mapping or not (_side_for(mapping, step["source"]) and _side_for(mapping, nxt["source"])):
+            # Numéro absent ou erroné (fréquent avec un petit modèle) : on retrouve la correspondance quand il
+            # n'y a pas d'ambiguïté — une seule relie ces deux bases, ou une seule utilise la clé nommée dans
+            # la sous-question de l'étape (« Identifiants (product_id) des produits… »).
+            between = [m for m in mappings if _side_for(m, step["source"]) and _side_for(m, nxt["source"])]
+            named = [m for m in between if _side_for(m, step["source"])["key"] in (step["question"] or "")]
+            by_columns = _best_by_columns(between, step, nxt)
+            if len(between) == 1:
+                mapping = between[0]
+            elif len(named) == 1:
+                mapping = named[0]
+            elif by_columns:
+                mapping = by_columns
+            else:
+                label = f"n°{number}" if number else "(numéro absent)"
+                choices = "; ".join(f"n°{mappings.index(m) + 1} = {describe_mapping(m)}" for m in between)
+                problems.append(f"étape {i} : la correspondance {label} ne relie pas « {step['source']} » à "
+                                f"« {nxt['source']} »" + (f" ; choisis parmi : {choices}" if between
+                                                          else " (aucune correspondance confirmée entre elles)"))
+                continue
+            step["link_repaired"] = True
+        out_side, in_side = _side_for(mapping, step["source"]), _side_for(mapping, nxt["source"])
+        step["out"], nxt["in"] = out_side, in_side
+        step["mapping"] = describe_mapping(mapping)
+        step["normalize"] = mapping.get("normalize")
+    return steps, problems
 
 
-def plan_join(question: str) -> tuple[dict[str, Any] | None, str | None]:
-    """Retourne (plan, None) si la relation est identifiée, sinon (None, explication)."""
-    mappings = load_mappings()
-    if not mappings:
-        return None, (
-            "Cette question nécessite de combiner SQLite et MongoDB, mais aucune correspondance "
-            "n'est définie entre les deux bases (ni détectée automatiquement, ni ajoutée manuellement). "
-            "Ajoutez ou confirmez une correspondance (ex. clients.id ↔ avis.customer_id) puis reposez la question."
-        )
+def plan_chain(question: str, sources: list[str]) -> tuple[dict[str, Any] | None, str | None]:
+    """Retourne (plan, None) si la chaîne est établie et vérifiée, sinon (None, explication)."""
+    ready = ready_sources()
+    active = {s.id for s in ready}
+    # seules les correspondances CONFIRMÉES, entre deux sources ACTIVES, relient deux bases
+    mappings = [m for m in load_mappings() if m["left"]["source"] in active and m["right"]["source"] in active]
+    names = ", ".join(f"« {get_source(s).name} »" for s in sources)
+    if not mappings or not _connected(sources, mappings):
+        return None, (f"Cette question a besoin de plusieurs bases ({names}), mais aucune correspondance confirmée "
+                      "ne permet de les relier." + _unconfirmed_hint(sources))
 
-    def reliability(m: dict[str, Any]) -> str:
-        if m.get("status") == "confirmed" or m.get("source") == "manual":
-            return " [confirmée]"
-        return f" [détectée automatiquement, confiance {m['confidence']}]" if m.get("confidence") is not None else ""
-
-    listing = "\n".join(
-        f"{i}. {m.get('entity')}: SQLite {m['sqlite']['table']}({m['sqlite']['key']}) "
-        f"-> MongoDB {m['mongodb']['collection']}({m['mongodb']['key']}){reliability(m)}"
-        for i, m in enumerate(mappings, start=1)
-    )
+    known = active
+    listing = "\n".join(f"{i}. {describe_mapping(m)}" for i, m in enumerate(mappings, start=1))
     prompt = (
-        f"Schéma SQLite :\n{sql_schema_summary()}\n\n"
-        f"Schéma MongoDB :\n{mongo_schema_summary()}\n\n"
-        f"Correspondances disponibles :\n{listing}\n\n"
+        f"Sources :\n\n{catalog_summary(ready, detailed=True)}\n\n"
+        f"Sources probablement utiles (choix du routeur) : {', '.join(sources)}\n\n"
+        f"Correspondances confirmées :\n{listing}\n\n"
+        f"Règles métier :\n{rag_context(question) or 'Aucune.'}\n\n"
         f"Question : {question}"
     )
-    parsed: Any = {}
-    found: dict[str, Any] = {"problems": ["aucune réponse exploitable"], "number": None}
-    current = prompt
-    for _ in range(2):   # un nouvel essai, en disant au modèle ce qui manquait
+    current, problems, parsed = prompt, ["aucune réponse exploitable"], {}
+    for _ in range(2):   # un nouvel essai, en disant au modèle ce qui n'allait pas
         try:
-            parsed = claude_json(current, system=SYSTEM_PROMPT, max_tokens=500)
+            parsed = claude_json(current, system=SYSTEM_PROMPT, max_tokens=700)
         except ValueError as exc:   # JSON illisible (une panne du LLM, elle, remonte : LLMError)
-            parsed = {}
-            found = {"problems": [f"réponse illisible ({exc})"], "number": None}
+            problems = [f"réponse illisible ({exc})"]
         else:
-            found = _interpret(parsed, len(mappings))
-        if not found["problems"]:
-            break
-        current = (f"{prompt}\n\nTa réponse précédente était inutilisable : {'; '.join(found['problems'])}. "
+            steps, problems = _interpret(parsed, mappings, known)
+            if not problems:
+                combine = _text(parsed.get("combine")) if len(steps) > 1 else None
+                return {"steps": steps, "decomposed": len(steps) > 1, "combine": combine}, None
+        current = (f"{prompt}\n\nTa réponse précédente était inutilisable : {'; '.join(problems)}. "
                    "Réponds avec le JSON complet demandé, sans autre texte.")
-
-    if found["number"] is None:
-        return None, "Plusieurs correspondances sont possibles et aucune n'a pu être choisie de façon fiable."
-    mapping = mappings[found["number"] - 1]
-    how = found["how"]
-    if not found["problems"]:
-        first = "sql" if how == "left" else found["first"]   # « toutes les entités SQLite » : SQLite est la base de départ
-        return _plan(mapping, question, how, first, found["sql_q"], found["mongo_q"], decomposed=True), None
-    # Pas de décomposition exploitable : ancien comportement (question entière, jointure en mémoire),
-    # mais la raison est conservée et affichée.
-    note = "; ".join(found["problems"])
-    return _plan(mapping, question, how, plan_note=note, planner_output=parsed), None
+    detail = "; ".join(problems) + f". Réponse du planificateur : {str(parsed)[:500]}"
+    return None, PLAN_FAILED + f"\n\n<!--detail-->{detail}"
 
 
 def join_planner_node(state: dict[str, Any]) -> dict[str, Any]:
-    """Nœud LangGraph : écrit join_plan, ou join_error si la relation est inconnue."""
-    plan, error = plan_join(state["question"])
-    return {"join_plan": plan, "join_error": error}
+    """Nœud LangGraph : écrit plan, ou join_error si la chaîne ne peut pas être établie."""
+    plan, error = plan_chain(state["question"], state["route"]["sources"])
+    detail = None
+    if error and "<!--detail-->" in error:
+        error, detail = error.split("\n\n<!--detail-->", 1)
+    return {"plan": plan, "join_error": error, "join_detail": detail}

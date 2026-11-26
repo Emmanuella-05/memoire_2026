@@ -1,0 +1,199 @@
+{
+  "mappings": [
+    {
+      "entity": "customer",
+      "left": {
+        "source": "ventes_pg",
+        "container": "customers",
+        "key": "customer_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "support_tickets",
+        "key": "customer_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "customer",
+      "left": {
+        "source": "ventes_pg",
+        "container": "customers",
+        "key": "customer_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "product_reviews",
+        "key": "customer_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "customer",
+      "left": {
+        "source": "ventes_pg",
+        "container": "customers",
+        "key": "customer_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "browsing_sessions",
+        "key": "customer_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "ventes_pg",
+        "container": "orders",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "logistique_sqlite",
+        "container": "shipments",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "ventes_pg",
+        "container": "orders",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "logistique_sqlite",
+        "container": "returns",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "ventes_pg",
+        "container": "orders",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "support_tickets",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "ventes_pg",
+        "container": "orders",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "product_reviews",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "logistique_sqlite",
+        "container": "shipments",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "support_tickets",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "order",
+      "left": {
+        "source": "logistique_sqlite",
+        "container": "shipments",
+        "key": "order_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "product_reviews",
+        "key": "order_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "product",
+      "left": {
+        "source": "catalogue_mysql",
+        "container": "products",
+        "key": "product_id"
+      },
+      "right": {
+        "source": "ventes_pg",
+        "container": "order_items",
+        "key": "product_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "product",
+      "left": {
+        "source": "catalogue_mysql",
+        "container": "products",
+        "key": "product_id"
+      },
+      "right": {
+        "source": "logistique_sqlite",
+        "container": "returns",
+        "key": "product_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "product",
+      "left": {
+        "source": "catalogue_mysql",
+        "container": "products",
+        "key": "product_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "product_reviews",
+        "key": "product_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    },
+    {
+      "entity": "product",
+      "left": {
+        "source": "catalogue_mysql",
+        "container": "products",
+        "key": "product_id"
+      },
+      "right": {
+        "source": "ecommerce_mongo",
+        "container": "product_catalog",
+        "key": "product_id"
+      },
+      "status": "confirmed",
+      "source": "manual"
+    }
+  ]
+}

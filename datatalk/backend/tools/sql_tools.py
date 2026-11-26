@@ -1,4 +1,5 @@
-"""Outils SQLite : analyse du schéma et exécution de requêtes en lecture seule.
+"""Outils SQL : contrôle « lecture seule » commun aux trois dialectes, et moteur SQLite
+(analyse du schéma, compilation, exécution en lecture seule). PostgreSQL et MySQL : backend/sources/adapters.py.
 
 Garde-fous (défense en profondeur) :
   1. is_read_only : contrôle textuel (retour rapide fait à l'agent pour qu'il corrige)
@@ -15,20 +16,20 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .catalog_tools import SQLITE_DB, DataSourceUnavailable
+from .catalog_tools import DataSourceUnavailable
 
 
 def _connect_ro(db_path: str | Path) -> sqlite3.Connection:
     """Connexion en lecture seule SANS authorizer (l'analyse a besoin des PRAGMA)."""
     path = Path(db_path)
     if not path.exists():
-        raise DataSourceUnavailable("Aucune base SQLite n'a été importée.")
+        raise DataSourceUnavailable(f"Fichier SQLite introuvable : {path.name}.")
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def analyze_sqlite_schema(db_path: str | Path = SQLITE_DB) -> dict[str, Any]:
+def analyze_sqlite_schema(db_path: str | Path) -> dict[str, Any]:
     """Inspect SQLite tables, columns, PK/FK metadata and indexes."""
     conn = _connect_ro(db_path)
     try:
@@ -67,7 +68,7 @@ def analyze_sqlite_schema(db_path: str | Path = SQLITE_DB) -> dict[str, Any]:
         conn.close()
 
 
-def sqlite_schema(db_path: str | Path = SQLITE_DB) -> list[dict[str, Any]]:
+def sqlite_schema(db_path: str | Path) -> list[dict[str, Any]]:
     """Backward-compatible compact SQLite schema for agents."""
     return analyze_sqlite_schema(db_path).get("tables", [])
 
@@ -131,11 +132,11 @@ def _authorizer(action: int, *_args: Any) -> int:
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
 
 
-def open_readonly(db_path: str | Path = SQLITE_DB) -> sqlite3.Connection:
+def open_readonly(db_path: str | Path) -> sqlite3.Connection:
     """Ouvre la base en lecture seule, avec authorizer."""
     path = Path(db_path)
     if not path.exists():
-        raise DataSourceUnavailable("Aucune base SQLite n'a été importée.")
+        raise DataSourceUnavailable(f"Fichier SQLite introuvable : {path.name}.")
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only = ON")
@@ -143,7 +144,7 @@ def open_readonly(db_path: str | Path = SQLITE_DB) -> sqlite3.Connection:
     return conn
 
 
-def sql_compile_error(query: str, db_path: str | Path = SQLITE_DB) -> str | None:
+def sql_compile_error(query: str, db_path: str | Path) -> str | None:
     """Fait compiler la requête par SQLite (EXPLAIN, sans l'exécuter) : détecte
     gratuitement et de façon déterministe les tables/colonnes/fonctions
     inconnues et les erreurs de syntaxe. None si la requête est compilable."""
@@ -157,7 +158,7 @@ def sql_compile_error(query: str, db_path: str | Path = SQLITE_DB) -> str | None
         conn.close()
 
 
-def execute_sql(query: str, db_path: str | Path = SQLITE_DB,
+def execute_sql(query: str, db_path: str | Path,
                 max_rows: int = MAX_FETCH_ROWS) -> list[dict[str, Any]]:
     reason = sql_rejection_reason(query)
     if reason:
